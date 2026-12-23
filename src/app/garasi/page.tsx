@@ -1,0 +1,795 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  ArrowRight,
+  Bike,
+  CalendarCheck,
+  CheckCircle2,
+  Info,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  ScanLine,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import { RoleGate } from "@/components/role-gate";
+import { StatusBadge } from "@/components/status-badge";
+import { useSession, useToast } from "@/components/providers";
+import {
+  formatDateShort,
+  formatNumber,
+  normalizePlate,
+  normalizeVin,
+  VIN_REGEX,
+} from "@/lib/constants";
+import type { MotorcycleSummary } from "@/lib/types";
+
+interface FormState {
+  vin: string;
+  plateNumber: string;
+  model: string;
+  year: string;
+  mileage: string;
+  color: string;
+  sourceType: "ATP" | "IU";
+}
+
+const EMPTY_FORM: FormState = {
+  vin: "",
+  plateNumber: "",
+  model: "",
+  year: String(new Date().getFullYear()),
+  mileage: "0",
+  color: "",
+  sourceType: "ATP",
+};
+
+interface ExistingMotorcycle {
+  id: string;
+  vin: string;
+  plateNumber: string | null;
+  model: string;
+  year: number;
+  mileage: number;
+  color: string | null;
+  sourceType: string;
+  ownerName: string;
+}
+
+type LookupState =
+  | { source: "database"; motorcycle: ExistingMotorcycle; history: Array<{ id: string; date: string; serviceName: string; dealerName: string }> }
+  | { source: "vin_decoder" | "not_found"; message: string }
+  | null;
+
+function GarageContent() {
+  const { riderName, riderPhone } = useSession();
+  const { toast } = useToast();
+
+  const [motorcycles, setMotorcycles] = useState<MotorcycleSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [lookup, setLookup] = useState<LookupState>(null);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<MotorcycleSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    if (!riderName) return;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const res = await fetch(`/api/motorcycles?rider=${encodeURIComponent(riderName)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("gagal");
+      const data = (await res.json()) as { motorcycles: MotorcycleSummary[] };
+      setMotorcycles(data.motorcycles);
+    } catch {
+      setLoadError("Daftar motor belum bisa dimuat. Periksa koneksi Anda lalu coba lagi.");
+    } finally {
+      setLoading(false);
+    }
+  }, [riderName]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const focusForm = () => {
+    window.setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("vin")?.focus({ preventScroll: true });
+    }, 60);
+  };
+
+  const startAdd = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFormErrors({});
+    setLookup(null);
+    setLookupError("");
+    focusForm();
+  };
+
+  const startEdit = (moto: ExistingMotorcycle) => {
+    setEditingId(moto.id);
+    setForm({
+      vin: moto.vin,
+      plateNumber: moto.plateNumber ?? "",
+      model: moto.model,
+      year: String(moto.year),
+      mileage: String(moto.mileage),
+      color: moto.color ?? "",
+      sourceType: moto.sourceType === "IU" ? "IU" : "ATP",
+    });
+    setFormErrors({});
+    setLookup(null);
+    setLookupError("");
+    focusForm();
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFormErrors({});
+    setLookup(null);
+    setLookupError("");
+  };
+
+  const updateField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setFormErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleLookup = async () => {
+    setLookupError("");
+    const vin = normalizeVin(form.vin);
+    const plateNumber = normalizePlate(form.plateNumber);
+    if (!vin && !plateNumber) {
+      setFormErrors((prev) => ({ ...prev, vin: "Masukkan VIN atau nomor polisi untuk mencari data motor." }));
+      document.getElementById("vin")?.focus();
+      return;
+    }
+    if (vin && !VIN_REGEX.test(vin)) {
+      setFormErrors((prev) => ({ ...prev, vin: "VIN harus tepat 17 karakter huruf kapital dan angka." }));
+      document.getElementById("vin")?.focus();
+      return;
+    }
+    setLookupBusy(true);
+    setLookup(null);
+    try {
+      const res = await fetch("/api/motorcycles/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vin, plateNumber }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLookupError(data.error || "Data motor belum bisa dicek. Coba lagi.");
+        return;
+      }
+      if (data.source === "database") {
+        setLookup({ source: "database", motorcycle: data.motorcycle, history: data.history ?? [] });
+        return;
+      }
+      const decoded = data.data as { model?: string; year?: number; color?: string; sourceType?: string };
+      setForm((prev) => ({
+        ...prev,
+        vin: vin || prev.vin,
+        model: decoded.model || prev.model,
+        year: decoded.year ? String(decoded.year) : prev.year,
+        color: decoded.color || prev.color,
+        sourceType: decoded.sourceType === "IU" ? "IU" : prev.sourceType,
+      }));
+      setLookup({
+        source: data.source,
+        message:
+          data.source === "vin_decoder"
+            ? "Model dan tahun terisi otomatis dari katalog VIN. Periksa kembali sebelum menyimpan."
+            : data.message || "VIN belum ada di katalog. Lengkapi model dan tahun secara manual.",
+      });
+    } catch {
+      setLookupError("Server tidak dapat dihubungi. Periksa koneksi Anda lalu coba lagi.");
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const validateForm = (): boolean => {
+    const errors: Record<string, string> = {};
+    const vin = normalizeVin(form.vin);
+    const plate = normalizePlate(form.plateNumber);
+    const year = Number(form.year);
+    const mileage = Number(form.mileage);
+    const maxYear = new Date().getFullYear() + 1;
+
+    if (!VIN_REGEX.test(vin)) errors.vin = "VIN harus tepat 17 karakter alfanumerik (huruf kapital & angka).";
+    if (plate && (plate.length < 3 || plate.length > 12 || !/^[A-Z0-9 ]+$/.test(plate))) {
+      errors.plateNumber = "Nomor polisi 3–12 karakter, hanya huruf, angka, dan spasi.";
+    }
+    if (form.model.trim().length < 2) errors.model = "Nama model minimal 2 karakter.";
+    if (!Number.isInteger(year) || year < 1903 || year > maxYear) errors.year = `Tahun harus antara 1903 dan ${maxYear}.`;
+    if (!Number.isInteger(mileage) || mileage < 0 || mileage > 2000000) {
+      errors.mileage = "Kilometer harus angka bulat 0–2.000.000.";
+    }
+    setFormErrors(errors);
+    const first = Object.keys(errors)[0];
+    if (first) {
+      document.getElementById(first)?.focus();
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!validateForm()) return;
+    setSaving(true);
+    try {
+      const payload = {
+        riderName,
+        vin: normalizeVin(form.vin),
+        plateNumber: normalizePlate(form.plateNumber),
+        model: form.model.trim(),
+        year: Number(form.year),
+        mileage: Number(form.mileage),
+        color: form.color.trim(),
+        sourceType: form.sourceType,
+        ...(editingId ? { currentOwner: riderName } : {}),
+      };
+      const res = await fetch(editingId ? `/api/motorcycles/${editingId}` : "/api/motorcycles", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.errors && typeof data.errors === "object") {
+          setFormErrors(data.errors as Record<string, string>);
+          const first = Object.keys(data.errors)[0];
+          if (first) document.getElementById(first)?.focus();
+        }
+        toast(data.error || "Data motor belum berhasil disimpan. Coba lagi.", "error");
+        return;
+      }
+      toast(editingId ? "Data motor berhasil diperbarui." : `${form.model.trim()} ditambahkan ke garasi Anda.`, "success");
+      cancelEdit();
+      await load();
+    } catch {
+      toast("Server tidak dapat dihubungi. Data Anda belum tersimpan — silakan coba lagi.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openDeleteDialog = (moto: MotorcycleSummary) => {
+    setDeleteTarget(moto);
+    window.setTimeout(() => deleteDialogRef.current?.showModal(), 0);
+  };
+
+  const closeDeleteDialog = () => {
+    deleteDialogRef.current?.close();
+    setDeleteTarget(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(
+        `/api/motorcycles/${deleteTarget.id}?rider=${encodeURIComponent(riderName)}`,
+        { method: "DELETE" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        toast(data.error || "Motor belum berhasil dihapus.", "error");
+        closeDeleteDialog();
+        return;
+      }
+      toast(`${deleteTarget.model} dihapus dari garasi.`, "success");
+      if (editingId === deleteTarget.id) cancelEdit();
+      closeDeleteDialog();
+      await load();
+    } catch {
+      toast("Server tidak dapat dihubungi. Motor belum terhapus.", "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const inputDescribedBy = (key: string, hintId?: string) =>
+    [formErrors[key] ? `${key}-error` : "", hintId ?? ""].filter(Boolean).join(" ") || undefined;
+
+  return (
+    <div className="border-b border-line bg-base">
+      <div className="border-b border-line bg-surface">
+        <div className="container-hd flex flex-col gap-[var(--space-m)] py-[var(--space-xl)] md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="eyebrow">Garasi digital berbasis VIN</p>
+            <h1 className="display-xl mt-[var(--space-s)]">
+              Garasi <span className="text-accent-text">Anda.</span>
+            </h1>
+            <p className="lead mt-[var(--space-s)] max-w-[52ch]">
+              Simpan motor dengan nomor rangka sebagai identitas. Unit ATP dan IU sama-sama dilayani di seluruh dealer resmi.
+            </p>
+          </div>
+          <button type="button" onClick={startAdd} className="btn btn-primary shrink-0 self-start md:self-auto">
+            <Plus size={18} aria-hidden="true" /> Tambah motor
+          </button>
+        </div>
+      </div>
+
+      <div className="container-hd grid gap-[var(--space-xl)] py-[var(--space-xl)] lg:grid-cols-12">
+        {/* ---------------- Daftar motor ---------------- */}
+        <section className="lg:col-span-7" aria-labelledby="daftar-motor-heading">
+          <div className="flex items-end justify-between gap-[var(--space-s)]">
+            <h2 id="daftar-motor-heading" className="display-md">
+              Motor terdaftar{" "}
+              <span className="font-display text-accent-text">{!loading && !loadError ? `(${motorcycles.length})` : ""}</span>
+            </h2>
+            {riderPhone ? <span className="hidden text-[length:var(--step--1)] text-ink-3 sm:block">WA {riderPhone}</span> : null}
+          </div>
+
+          {loading ? (
+            <div className="mt-[var(--space-m)] flex flex-col gap-[var(--space-m)]" role="status" aria-label="Memuat garasi">
+              {[0, 1].map((n) => (
+                <div key={n} className="card p-[var(--space-m)]">
+                  <div className="skeleton h-5 w-24" />
+                  <div className="skeleton mt-[var(--space-s)] h-9 w-2/3" />
+                  <div className="skeleton mt-[var(--space-s)] h-4 w-1/2" />
+                  <div className="skeleton mt-[var(--space-m)] h-11 w-full" />
+                </div>
+              ))}
+            </div>
+          ) : loadError ? (
+            <div role="alert" className="card mt-[var(--space-m)] border-[color:var(--danger)] p-[var(--space-l)]">
+              <div className="flex items-start gap-[var(--space-xs)]">
+                <AlertCircle size={22} className="mt-0.5 shrink-0 text-[color:var(--danger)]" aria-hidden="true" />
+                <div>
+                  <h3 className="font-display text-[length:var(--step-2)] font-bold uppercase">Garasi belum bisa dimuat</h3>
+                  <p className="mt-1 text-ink-2">{loadError}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => void load()} className="btn btn-secondary mt-[var(--space-m)]">
+                Coba lagi
+              </button>
+            </div>
+          ) : motorcycles.length === 0 ? (
+            <div className="card mt-[var(--space-m)] p-[var(--space-l)]">
+              <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true">
+                <Bike size={24} />
+              </span>
+              <h3 className="display-md mt-[var(--space-m)]">Belum ada motor di garasi.</h3>
+              <p className="lead mt-[var(--space-s)] max-w-[46ch]">
+                Tambahkan motor pertama Anda dengan nomor rangka 17 karakter. Model dan tahun akan terisi otomatis bila VIN
+                dikenali.
+              </p>
+              <button type="button" onClick={startAdd} className="btn btn-primary mt-[var(--space-m)]">
+                <Plus size={17} aria-hidden="true" /> Tambah motor pertama
+              </button>
+            </div>
+          ) : (
+            <ul className="mt-[var(--space-m)] flex flex-col gap-[var(--space-m)]">
+              {motorcycles.map((moto) => (
+                <li key={moto.id} className="card p-[var(--space-m)]">
+                  <div className="flex flex-wrap items-start justify-between gap-[var(--space-xs)]">
+                    <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                      <span className="tag border-accent text-accent-text">{moto.sourceType}</span>
+                      <span className="tag">{moto.plateNumber || "Tanpa plat"}</span>
+                    </div>
+                    {moto.activeBookings > 0 && (
+                      <span className="text-[length:var(--step--1)] font-semibold text-accent-text">
+                        {moto.activeBookings} booking aktif
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-[var(--space-s)] flex items-start gap-[var(--space-s)]">
+                    <span className="hidden h-12 w-12 shrink-0 items-center justify-center border border-line bg-base text-accent-text sm:inline-flex" aria-hidden="true">
+                      <Bike size={23} />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-[length:var(--step-3)] font-extrabold uppercase leading-none">
+                        {moto.model} <span className="font-semibold text-ink-3">{moto.year}</span>
+                      </h3>
+                      <p className="mt-[var(--space-2xs)] break-all font-mono text-[length:var(--step--1)] tracking-[0.03em] text-ink-2">
+                        VIN {moto.vin}
+                      </p>
+                      <p className="mt-1 text-[length:var(--step--1)] text-ink-3">
+                        {moto.color ? `${moto.color} · ` : ""}
+                        {formatNumber(moto.mileage)} km
+                        {moto.lastService
+                          ? ` · servis terakhir ${formatDateShort(moto.lastService.date)} di ${moto.lastService.dealerName}`
+                          : " · belum ada riwayat servis"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {moto.nextBooking && (
+                    <div className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] border-l-[3px] border-accent bg-base p-[var(--space-s)] sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                        <StatusBadge status={moto.nextBooking.status} />
+                        <span className="text-[length:var(--step--1)] text-ink-2">
+                          {moto.nextBooking.serviceName} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot}
+                        </span>
+                      </div>
+                      <Link href={`/rider/booking/${moto.nextBooking.id}`} className="link-arrow shrink-0">
+                        Lacak <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
+
+                  <div className="mt-[var(--space-m)] flex flex-wrap items-center gap-[var(--space-2xs)] border-t border-line pt-[var(--space-s)]">
+                    <Link href={`/booking?motor=${moto.id}`} className="btn btn-primary btn-sm">
+                      <CalendarCheck size={15} aria-hidden="true" /> Booking servis
+                    </Link>
+                    <Link href={`/garasi/${moto.id}`} className="btn btn-secondary btn-sm">
+                      Detail &amp; riwayat
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(moto)}
+                      className="btn btn-ghost btn-sm"
+                      aria-label={`Edit ${moto.model} ${moto.plateNumber ?? ""}`}
+                    >
+                      <Pencil size={15} aria-hidden="true" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openDeleteDialog(moto)}
+                      className="btn btn-ghost btn-sm ml-auto text-[color:var(--danger-text)] hover:bg-[color:var(--danger-bg)]"
+                      aria-label={`Hapus ${moto.model} ${moto.plateNumber ?? ""}`}
+                    >
+                      <Trash2 size={15} aria-hidden="true" /> Hapus
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* ---------------- Form tambah / edit ---------------- */}
+        <section className="lg:col-span-5" aria-labelledby="form-motor-heading">
+          <div ref={formRef} id="form-motor" className="card scroll-mt-[96px] shadow-[var(--shadow-near),var(--shadow-far)] lg:sticky lg:top-[96px]">
+            <div className="flex items-center justify-between gap-[var(--space-s)] border-b border-line px-[var(--space-m)] py-[var(--space-s)]">
+              <div>
+                <p className="mono-label uppercase">{editingId ? "Mode edit" : "Tambah motor"}</p>
+                <h2 id="form-motor-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
+                  {editingId ? "Perbarui data motor" : "Daftarkan motor"}
+                </h2>
+              </div>
+              {editingId && (
+                <button type="button" onClick={cancelEdit} className="icon-btn" aria-label="Batalkan edit">
+                  <X size={18} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[var(--space-m)] p-[var(--space-m)]">
+              <div className="field">
+                <label htmlFor="vin">Nomor rangka (VIN)</label>
+                <input
+                  id="vin"
+                  name="vin"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  className="input font-mono uppercase tracking-[0.04em]"
+                  placeholder="1HD1KBM13PB612345"
+                  value={form.vin}
+                  onChange={(event) => updateField("vin", event.target.value.toUpperCase())}
+                  onBlur={(event) => updateField("vin", normalizeVin(event.target.value))}
+                  aria-invalid={formErrors.vin ? "true" : undefined}
+                  aria-describedby={inputDescribedBy("vin", "vin-hint")}
+                  disabled={saving}
+                />
+                {formErrors.vin && (
+                  <p id="vin-error" className="field-error" role="alert">
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {formErrors.vin}
+                  </p>
+                )}
+                <p id="vin-hint" className="field-hint">
+                  Tepat 17 karakter huruf &amp; angka. Spasi dan huruf kecil dirapikan otomatis.
+                </p>
+              </div>
+
+              <div className="field">
+                <label htmlFor="plateNumber">
+                  Nomor polisi <span className="optional">(opsional)</span>
+                </label>
+                <input
+                  id="plateNumber"
+                  name="plateNumber"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  className="input uppercase"
+                  placeholder="B 6060 HD"
+                  value={form.plateNumber}
+                  onChange={(event) => updateField("plateNumber", event.target.value.toUpperCase())}
+                  onBlur={(event) => updateField("plateNumber", normalizePlate(event.target.value))}
+                  aria-invalid={formErrors.plateNumber ? "true" : undefined}
+                  aria-describedby={inputDescribedBy("plateNumber")}
+                  disabled={saving}
+                />
+                {formErrors.plateNumber && (
+                  <p id="plateNumber-error" className="field-error" role="alert">
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {formErrors.plateNumber}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleLookup()}
+                className="btn btn-secondary btn-block"
+                aria-busy={lookupBusy}
+                disabled={lookupBusy || saving}
+              >
+                {lookupBusy ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <ScanLine size={17} aria-hidden="true" />}
+                {lookupBusy ? "Mencari data…" : "Cek data motor (VIN / plat)"}
+              </button>
+
+              {lookupError && (
+                <p className="field-error" role="alert">
+                  <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {lookupError}
+                </p>
+              )}
+
+              {lookup?.source === "database" && (
+                <div className="border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] p-[var(--space-s)] text-[color:var(--info-text)]" role="status">
+                  <p className="flex items-center gap-1.5 text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em]">
+                    <Info size={16} aria-hidden="true" /> Motor sudah terdaftar
+                  </p>
+                  <p className="mt-1 text-[length:var(--step--1)] leading-snug">
+                    <strong>{lookup.motorcycle.model} {lookup.motorcycle.year}</strong> ({lookup.motorcycle.vin}) ada di garasi{" "}
+                    {lookup.motorcycle.ownerName}.{" "}
+                    {lookup.history.length > 0
+                      ? `Riwayat servis terakhir: ${formatDateShort(lookup.history[0].date)} — ${lookup.history[0].serviceName} di ${lookup.history[0].dealerName}.`
+                      : "Belum ada riwayat servis selesai."}
+                  </p>
+                  {lookup.motorcycle.ownerName === riderName && (
+                    <button type="button" onClick={() => startEdit(lookup.motorcycle)} className="btn btn-secondary btn-sm mt-[var(--space-xs)]">
+                      <Pencil size={14} aria-hidden="true" /> Edit motor ini
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {lookup && lookup.source !== "database" && (
+                <div
+                  role="status"
+                  className={`border-l-[3px] p-[var(--space-s)] text-[length:var(--step--1)] leading-snug ${
+                    lookup.source === "vin_decoder"
+                      ? "border-[color:var(--success)] bg-[color:var(--success-bg)] text-[color:var(--success)]"
+                      : "border-[color:var(--warning-text)] bg-[color:var(--warning-bg)] text-[color:var(--warning-text)]"
+                  }`}
+                >
+                  <span className="flex items-start gap-1.5 font-semibold">
+                    {lookup.source === "vin_decoder" ? (
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    )}
+                    {lookup.message}
+                  </span>
+                </div>
+              )}
+
+              {lookup?.source !== "database" && (
+                <>
+                  <div className="flex items-center gap-[var(--space-xs)]">
+                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                    <span className="mono-label uppercase">Data motor</span>
+                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="model">Model motor</label>
+                    <input
+                      id="model"
+                      name="model"
+                      type="text"
+                      autoComplete="off"
+                      className="input"
+                      placeholder="Street Glide"
+                      value={form.model}
+                      onChange={(event) => updateField("model", event.target.value)}
+                      aria-invalid={formErrors.model ? "true" : undefined}
+                      aria-describedby={inputDescribedBy("model")}
+                      disabled={saving}
+                    />
+                    {formErrors.model && (
+                      <p id="model-error" className="field-error" role="alert">
+                        <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {formErrors.model}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-[var(--space-s)]">
+                    <div className="field">
+                      <label htmlFor="year">Tahun</label>
+                      <input
+                        id="year"
+                        name="year"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="input"
+                        value={form.year}
+                        onChange={(event) => updateField("year", event.target.value.replace(/\D/g, "").slice(0, 4))}
+                        aria-invalid={formErrors.year ? "true" : undefined}
+                        aria-describedby={inputDescribedBy("year")}
+                        disabled={saving}
+                      />
+                      {formErrors.year && (
+                        <p id="year-error" className="field-error" role="alert">
+                          <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {formErrors.year}
+                        </p>
+                      )}
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mileage">Kilometer</label>
+                      <input
+                        id="mileage"
+                        name="mileage"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="input"
+                        value={form.mileage}
+                        onChange={(event) => updateField("mileage", event.target.value.replace(/\D/g, "").slice(0, 7))}
+                        aria-invalid={formErrors.mileage ? "true" : undefined}
+                        aria-describedby={inputDescribedBy("mileage")}
+                        disabled={saving}
+                      />
+                      {formErrors.mileage && (
+                        <p id="mileage-error" className="field-error" role="alert">
+                          <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {formErrors.mileage}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="color">
+                      Warna <span className="optional">(opsional)</span>
+                    </label>
+                    <input
+                      id="color"
+                      name="color"
+                      type="text"
+                      autoComplete="off"
+                      className="input"
+                      placeholder="Vivid Black"
+                      value={form.color}
+                      onChange={(event) => updateField("color", event.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+
+                  <fieldset>
+                    <legend className="field-label mb-[var(--space-2xs)]">Asal unit</legend>
+                    <div className="grid grid-cols-2 gap-[var(--space-xs)]">
+                      {(
+                        [
+                          { value: "ATP", label: "ATP", desc: "Unit resmi" },
+                          { value: "IU", label: "IU", desc: "Importir umum" },
+                        ] as const
+                      ).map((option) => (
+                        <label
+                          key={option.value}
+                          className="option-card items-center"
+                          data-selected={form.sourceType === option.value}
+                        >
+                          <input
+                            type="radio"
+                            name="sourceType"
+                            value={option.value}
+                            checked={form.sourceType === option.value}
+                            onChange={() => updateField("sourceType", option.value)}
+                            disabled={saving}
+                          />
+                          <span className="radio-dot" aria-hidden="true" />
+                          <span>
+                            <span className="block font-display text-[length:var(--step-2)] font-bold uppercase leading-none">{option.label}</span>
+                            <span className="mt-0.5 block text-[length:var(--step--1)] text-ink-2">{option.desc}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="field-hint mt-[var(--space-2xs)]">Keduanya diterima dan dilayani di seluruh dealer resmi.</p>
+                  </fieldset>
+                </>
+              )}
+
+              {lookup?.source !== "database" && (
+                <div className="flex flex-col gap-[var(--space-2xs)]">
+                  <button type="submit" className="btn btn-primary btn-block" aria-busy={saving} disabled={saving}>
+                    {saving ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : editingId ? <CheckCircle2 size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
+                    {saving ? "Menyimpan…" : editingId ? "Simpan perubahan" : "Simpan ke garasi"}
+                  </button>
+                  {editingId && (
+                    <button type="button" onClick={cancelEdit} className="btn btn-ghost btn-block" disabled={saving}>
+                      Batalkan edit
+                    </button>
+                  )}
+                </div>
+              )}
+            </form>
+
+            <div className="flex items-start gap-[var(--space-xs)] border-t border-line bg-base px-[var(--space-m)] py-[var(--space-s)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
+              <ShieldCheck size={17} className="mt-0.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <p>
+                VIN unik untuk setiap motor dan nomor polisi tidak boleh dipakai dua unit. Data tersimpan aman dan hanya dipakai
+                untuk keperluan servis.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Dialog konfirmasi hapus */}
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="delete-title"
+        className="m-auto w-[min(92vw,460px)] border border-line bg-surface p-0 text-ink backdrop:bg-black/70"
+        style={{ borderRadius: "var(--radius)" }}
+        onClose={() => setDeleteTarget(null)}
+      >
+        <div className="hazard" aria-hidden="true" />
+        <div className="p-[var(--space-l)]">
+          <h2 id="delete-title" className="font-display text-[length:var(--step-3)] font-extrabold uppercase leading-none">
+            Hapus motor dari garasi?
+          </h2>
+          <p className="mt-[var(--space-s)] text-ink-2">
+            <strong className="text-ink">
+              {deleteTarget?.model} {deleteTarget?.year}
+              {deleteTarget?.plateNumber ? ` (${deleteTarget.plateNumber})` : ""}
+            </strong>{" "}
+            akan dihapus dari garasi Anda. Tindakan ini tidak dapat dibatalkan. Motor yang sudah memiliki riwayat booking tidak
+            dapat dihapus.
+          </p>
+          <div className="mt-[var(--space-l)] flex flex-col-reverse gap-[var(--space-xs)] sm:flex-row sm:justify-end">
+            <button type="button" onClick={closeDeleteDialog} className="btn btn-secondary" autoFocus disabled={deleting}>
+              Batal, simpan motor
+            </button>
+            <button type="button" onClick={() => void confirmDelete()} className="btn btn-danger" disabled={deleting} aria-busy={deleting}>
+              {deleting ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
+              {deleting ? "Menghapus…" : "Hapus motor"}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
+export default function GaragePage() {
+  return (
+    <RoleGate role="rider">
+      <GarageContent />
+    </RoleGate>
+  );
+}
