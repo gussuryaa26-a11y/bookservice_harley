@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/motorcycles/lookup  body: { vin?, plateNumber? }
- * BR-02: (1) database → (2) dekoder 8 karakter awal VIN → (3) not_found (input manual).
+ * (1) database → (2) dekoder 8 karakter awal VIN → (3) not_found (input manual).
+ * Tidak mengembalikan riwayat servis; data motor milik rider lain tidak dibuka.
  */
 export async function POST(request: Request) {
   const rider = await getRiderSession();
@@ -24,9 +25,7 @@ export async function POST(request: Request) {
     return jsonError("Masukkan nomor rangka (VIN) atau nomor polisi terlebih dahulu.", 400);
   }
   if (vin && !VIN_REGEX.test(vin)) {
-    return jsonError("VIN harus tepat 17 karakter huruf kapital dan angka, tanpa simbol.", 400, {
-      field: "vin",
-    });
+    return jsonError("VIN harus tepat 17 karakter huruf kapital dan angka, tanpa simbol.", 400, { field: "vin" });
   }
   if (plateNumber && plateNumber.length < 3) {
     return jsonError("Nomor polisi minimal 3 karakter.", 400, { field: "plateNumber" });
@@ -36,17 +35,7 @@ export async function POST(request: Request) {
   if (vin) or.push({ vin });
   if (plateNumber) or.push({ plateNumber });
 
-  const existing = await prisma.motorcycle.findFirst({
-    where: { OR: or },
-    include: {
-      bookings: {
-        where: { status: "COMPLETED" },
-        orderBy: { date: "desc" },
-        include: { dealer: true, service: true },
-      },
-    },
-  });
-
+  const existing = await prisma.motorcycle.findFirst({ where: { OR: or } });
   if (existing) {
     return NextResponse.json({
       source: "database",
@@ -59,17 +48,9 @@ export async function POST(request: Request) {
         mileage: existing.mileage,
         color: existing.color,
         sourceType: existing.sourceType,
-        ownerName: existing.ownerName,
+        ownerName: existing.ownerName === rider.name ? existing.ownerName : "Rider lain",
+        isOwnedByRider: existing.ownerName === rider.name,
       },
-      history: existing.bookings.map((booking) => ({
-        id: booking.id,
-        code: booking.code,
-        date: booking.date,
-        serviceName: booking.service.name,
-        dealerName: booking.dealer.name,
-        dealerCity: booking.dealer.city,
-        mileageAtService: booking.mileageAtService,
-      })),
     });
   }
 

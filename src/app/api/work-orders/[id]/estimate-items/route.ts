@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, jsonError, readJson, requireAdmin } from "@/lib/http";
-import { getBookingDetail, type BookingDetail } from "@/lib/bookings";
+import { getBookingDetail } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 
 interface AddEstimateItemBody {
   kind?: string;
   description?: string;
-  partNumber?: string;
   qty?: number | string;
   unitPrice?: number | string;
 }
 
 /**
- * POST /api/work-orders/:id/estimate-items — tambah temuan/biaya tambahan (jasa + part).
+ * POST /api/work-orders/:id/estimate-items — tambah temuan/biaya tambahan (jasa atau part manual).
  * Hanya saat DIAGNOSING atau WAITING_APPROVAL. Booking otomatis masuk WAITING_APPROVAL.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,7 +29,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const kind = String(body.kind ?? "").trim().toUpperCase();
   const description = String(body.description ?? "").trim();
-  const partNumber = String(body.partNumber ?? "").trim().toUpperCase() || null;
   const qty = Number(body.qty ?? 1);
   const unitPrice = Number(body.unitPrice ?? 0);
 
@@ -49,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const booking = await prisma.$transaction(async (tx) => {
       const current = await tx.workOrder.findUnique({
         where: { id },
-        include: { booking: true, estimateItems: true },
+        include: { booking: true },
       });
       if (!current) throw new ApiError("Work order tidak ditemukan.", 404);
       if (!["DIAGNOSING", "WAITING_APPROVAL"].includes(current.booking.status)) {
@@ -58,20 +56,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           409,
         );
       }
-      if (kind === "PART" && partNumber) {
-        const part = await tx.part.findUnique({ where: { partNumber } });
-        if (!part) throw new ApiError(`Nomor part ${partNumber} tidak ada di katalog. Kosongkan atau gunakan nomor part resmi.`, 422, { field: "partNumber" });
-      }
 
       await tx.estimateItem.create({
-        data: {
-          workOrderId: id,
-          kind,
-          description,
-          partNumber,
-          qty,
-          unitPrice: Math.round(unitPrice),
-        },
+        data: { workOrderId: id, kind, description, qty, unitPrice: Math.round(unitPrice) },
       });
 
       const wasWaiting = current.booking.status === "WAITING_APPROVAL";
@@ -102,5 +89,3 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return jsonError("Item estimasi gagal disimpan. Silakan coba lagi.", 500);
   }
 }
-
-export type AddEstimateItemResult = { booking: BookingDetail | null };

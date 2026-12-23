@@ -64,10 +64,10 @@ await run("Login rider demo Raka (email + password) → /rider dengan sidebar", 
   await shot(page, "sys-rider-dashboard.png");
 });
 
-await run("Sidebar rider → Work Order & Riwayat", async () => {
-  await page.locator("#app-sidebar").getByRole("link", { name: "Work Order & Riwayat", exact: true }).click();
+await run("Sidebar rider → Booking Saya", async () => {
+  await page.locator("#app-sidebar").getByRole("link", { name: "Booking Saya", exact: true }).click();
   await page.waitForURL("**/rider/booking");
-  await page.getByRole("tab", { name: /sedang berjalan/i }).waitFor();
+  await page.getByRole("tab", { name: /^Aktif/i }).waitFor();
   await page.waitForTimeout(700);
   await shot(page, "sys-rider-bookings.png");
 });
@@ -158,7 +158,7 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
     return Boolean(first && !/Siliwangi/i.test(first.textContent || "") && zoom >= 10.5 && Math.abs(lat - -6.2615) < 0.25 && Math.abs(lng - 106.8106) < 0.25);
   }, { timeout: 12000 });
   await dealerList.getByRole("button", { name: /Indomobil Jakarta/i }).click();
-  await page.getByText(/Sisa bay untuk/i).waitFor();
+  await page.waitForTimeout(400);
   const selected = await dealerList.getByRole("button", { name: /Indomobil Jakarta/i }).getAttribute("aria-pressed");
   if (selected !== "true") throw new Error("Dealer dari daftar peta tidak terpilih");
   await page.waitForTimeout(1000);
@@ -202,31 +202,26 @@ await run("Logout Dimas → login admin (Indomobil, PIN 1234) → /admin", async
   await shot(page, "sys-admin-overview.png", true);
 });
 
-await run("Sidebar admin → Antrean Work Order + filter status", async () => {
+await run("Sidebar admin → Antrean Work Order + filter status Pending", async () => {
   await page.locator("#app-sidebar").getByRole("link", { name: "Antrean Work Order", exact: true }).click();
   await page.waitForURL("**/admin/antrean");
   await page.getByRole("heading", { name: /antrean work order/i }).waitFor();
-  await page.getByRole("button", { name: /menunggu stok/i }).click();
-  await page.waitForURL(/status=PENDING_STOCK_CHECK/);
+  const sidebarText = await page.locator("#app-sidebar").innerText();
+  if (/stok suku cadang/i.test(sidebarText)) throw new Error("Menu stok masih tampil di sidebar admin");
+  await page.getByRole("button", { name: /menunggu konfirmasi/i }).click();
+  await page.waitForURL(/status=PENDING/);
   await page.waitForTimeout(500);
   await shot(page, "sys-admin-queue.png");
 });
 
-await run("Sidebar admin → Stok Suku Cadang + filter", async () => {
-  await page.locator("#app-sidebar").getByRole("link", { name: "Stok Suku Cadang", exact: true }).click();
-  await page.waitForURL("**/admin/stok");
-  await page.getByRole("heading", { name: /stok suku cadang/i }).waitFor();
-  await page.waitForTimeout(600);
-  await shot(page, "sys-admin-stock.png", true);
-});
-
-await run("Admin buka detail work order dari antrean", async () => {
-  await page.locator("#app-sidebar").getByRole("link", { name: "Antrean Work Order", exact: true }).click();
-  await page.waitForURL("**/admin/antrean");
-  await page.waitForTimeout(500);
-  await page.getByRole("link", { name: "KELOLA" }).first().click();
+await run("Admin buka detail booking Pending: opsi Konfirmasi / Pending / Batalkan tersedia", async () => {
+  await page.getByRole("link", { name: /kelola/i }).first().click();
   await page.waitForURL(/\/admin\/order\//);
-  await page.getByText(/kontrol work order/i).waitFor();
+  await page.getByRole("button", { name: /konfirmasi booking/i }).waitFor();
+  await page.getByRole("button", { name: /batalkan booking/i }).waitFor();
+  await page.getByRole("button", { name: /simpan alasan pending/i }).waitFor();
+  const bodyText = await page.locator("body").innerText();
+  if (/stok part|cabang alternatif|aging wip/i.test(bodyText)) throw new Error("Konten stok lama masih tampil di detail booking");
   await page.waitForTimeout(500);
   await shot(page, "sys-admin-order.png", true);
 });
@@ -249,11 +244,11 @@ await run("Login admin mobile (terang) + buka drawer navigasi", async () => {
   await shot(mobile.page, "sys-admin-mobile-nav.png");
   const sidebarVisible = await mobile.page.locator("#app-sidebar").evaluate((el) => el.getBoundingClientRect().x >= 0);
   if (!sidebarVisible) throw new Error("Drawer sidebar tidak terbuka");
-  await mobile.page.locator("#app-sidebar").getByRole("link", { name: "Stok Suku Cadang", exact: true }).click();
-  await mobile.page.waitForURL("**/admin/stok");
-  await mobile.page.getByRole("heading", { name: /stok suku cadang/i }).waitFor();
+  await mobile.page.locator("#app-sidebar").getByRole("link", { name: "Antrean Work Order", exact: true }).click();
+  await mobile.page.waitForURL("**/admin/antrean");
+  await mobile.page.getByRole("heading", { name: /antrean work order/i }).waitFor();
   await mobile.page.waitForTimeout(600);
-  await shot(mobile.page, "sys-admin-stock-mobile.png");
+  await shot(mobile.page, "sys-admin-queue-mobile.png");
 });
 await mobile.context.close();
 

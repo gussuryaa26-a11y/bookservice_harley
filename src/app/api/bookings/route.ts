@@ -1,26 +1,14 @@
 import { NextResponse } from "next/server";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError, jsonError, readJson, requireAdmin } from "@/lib/http";
-import {
-  checkServiceParts,
-  getDealerAvailability,
-  reserveServiceParts,
-} from "@/lib/availability";
-import {
-  ACTIVE_BAY_STATUSES,
-  isValidDateKey,
-  STATUS_LABELS,
-  todayJakartaKey,
-} from "@/lib/constants";
+import { getDealerAvailability } from "@/lib/availability";
+import { ACTIVE_RIDER_STATUSES, isValidDateKey, todayJakartaKey } from "@/lib/constants";
 import { BOOKING_INCLUDE, getBookingDetail, nextBookingCode } from "@/lib/bookings";
 import { getRiderSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 interface CreateBookingBody {
-  riderName?: string;
-  riderPhone?: string;
   motorcycleId?: string;
   dealerId?: string;
   serviceId?: string;
@@ -29,10 +17,9 @@ interface CreateBookingBody {
   notes?: string;
 }
 
-/** GET /api/bookings?rider=Nama  atau  ?dealerId=... (butuh header admin). */
+/** GET /api/bookings?dealerId=... (admin) atau daftar booking rider yang sedang masuk. */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const rider = (searchParams.get("rider") || "").trim();
   const dealerId = (searchParams.get("dealerId") || "").trim();
 
   if (dealerId) {
@@ -46,22 +33,22 @@ export async function GET(request: Request) {
     return NextResponse.json({ bookings }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  // Tanpa dealerId: hanya rider yang sedang masuk yang dapat melihat booking miliknya.
   const sessionRider = await getRiderSession();
-  if (!sessionRider) return jsonError("Silakan masuk terlebih dahulu sebagai Rider.", 401, { reason: "rider_unauthorized" });
+  if (!sessionRider) return jsonError("Silakan masuk terlebih dahulu sebagai Rider.", 401);
 
   const bookings = await prisma.booking.findMany({
     where: { riderName: sessionRider.name },
     orderBy: [{ date: "desc" }, { timeSlot: "desc" }],
     include: BOOKING_INCLUDE,
   });
-  return NextResponse.json({ bookings, rider: rider || sessionRider.name }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ bookings, rider: sessionRider.name }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**
  * POST /api/bookings — buat booking baru.
- * BR-05/06: tolak bila bay/tanggal atau slot penuh.
- * BR-07/08: cek stok bebas; available → CONFIRMED + reservasi, else PENDING_STOCK_CHECK.
+ * - Booking baru selalu berstatus PENDING (menunggu keputusan Admin Dealer).
+ * - Slot yang sudah penuh oleh booking aktif ditolak sejak awal.
+ * - PENDING belum memakai bay; kapasitas diperiksa ulang saat admin mengonfirmasi.
  */
 export async function POST(request: Request) {
   const sessionRider = await getRiderSession();
@@ -70,7 +57,6 @@ export async function POST(request: Request) {
   const body = await readJson<CreateBookingBody>(request);
   if (!body) return jsonError("Permintaan tidak valid.", 400);
 
-  // Identitas rider selalu diambil dari sesi server, bukan dari body klien.
   const riderName = sessionRider.name;
   const riderPhone = sessionRider.phone ?? "";
   const motorcycleId = String(body.motorcycleId ?? "").trim();
@@ -132,23 +118,10 @@ export async function POST(request: Request) {
       }
 
       const sameBike = await tx.booking.findFirst({
-        where: { motorcycleId, date, status: { in: ACTIVE_BAY_STATUSES } },
+        where: { motorcycleId, date, status: { in: ACTIVE_RIDER_STATUSES } },
       });
       if (sameBike) {
-        throw new ApiError("Motor ini sudah memiliki booking aktif pada tanggal tersebut.", 409, {
-          field: "date",
-        });
-      }
-
-      const partsCheck = await checkServiceParts(tx, serviceId, dealerId);
-      if (!partsCheck) throw new ApiError("Paket servis tidak ditemukan.", 404);
-
-      let status = "PENDING_STOCK_CHECK";
-      let reservedPartsJson: string | null = null;
-      if (partsCheck.status === "available") {
-        const snapshot = await reserveServiceParts(tx, serviceId, dealerId);
-        reservedPartsJson = snapshot.length > 0 ? JSON.stringify(snapshot) : null;
-        status = "CONFIRMED";
+        throw new ApiError("Motor ini masih memiliki booking aktif pada tanggal tersebut.", 409, { field: "date" });
       }
 
       const code = await nextBookingCode(tx);
@@ -162,34 +135,21 @@ export async function POST(request: Request) {
           serviceId,
           date,
           timeSlot,
-          status,
+          status: "PENDING",
           notes: notes || null,
           mileageAtService: motorcycle.mileage,
-          estimatedTotal: partsCheck.estimatedTotal,
-          partsStatus: partsCheck.status,
-          leadTimeDays: partsCheck.leadTimeDays,
-          transferFromDealerId: partsCheck.transferFromDealerId,
-          reservedPartsJson,
+          estimatedTotal: service.price,
         },
         include: BOOKING_INCLUDE,
       });
-
-      if (status === "CONFIRMED") {
-        const full = await getBookingDetail(tx, created.id);
-        return { booking: full, status, partsCheck };
-      }
-      return { booking: created, status, partsCheck };
+      const full = await getBookingDetail(tx, created.id);
+      return { booking: full, status: "PENDING" };
     });
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    if (error instanceof ApiError) {
-      return jsonError(error.message, error.status, error.extra);
-    }
+    if (error instanceof ApiError) return jsonError(error.message, error.status, error.extra);
     console.error("POST /api/bookings gagal:", error);
     return jsonError("Booking belum berhasil disimpan karena kendala server. Silakan coba lagi.", 500);
   }
 }
-
-// Memastikan tipe Prisma terpakai (mencegah import tak terpakai saat build).
-export type BookingWithRelations = Prisma.BookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;

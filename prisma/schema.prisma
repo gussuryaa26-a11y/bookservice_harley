@@ -1,4 +1,4 @@
-// H-D Service Hub Indonesia — skema data
+// H-D Service Hub Indonesia — skema data (mode fokus booking servis)
 // Lokal: SQLite (prisma/dev.db). Untuk Supabase/PostgreSQL, ubah provider menjadi "postgresql"
 // dan gunakan DATABASE_URL dari Supabase (lihat README).
 
@@ -27,72 +27,34 @@ model Dealer {
   hoursJson    String
   workshopNote String?
   createdAt    DateTime    @default(now())
-  parts        PartStock[]
   bookings     Booking[]
   workOrders   WorkOrder[]
 }
 
-model Part {
-  id         String        @id
-  partNumber String        @unique
-  name       String
-  category   String
-  price      Int
-  stocks     PartStock[]
-  services   ServicePart[]
-}
-
-model PartStock {
-  id            String @id @default(cuid())
-  partId        String
-  dealerId      String
-  stockQty      Int    @default(0)
-  reservedQty   Int    @default(0)
-  leadTimeDays  Int    @default(14)
-  transferDays  Int    @default(2)
-  part          Part   @relation(fields: [partId], references: [id], onDelete: Cascade)
-  dealer        Dealer @relation(fields: [dealerId], references: [id], onDelete: Cascade)
-
-  @@unique([partId, dealerId])
-  @@index([dealerId])
+model Rider {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String   @unique
+  phone         String?
+  homeAreaId    String?
+  homeCity      String?
+  homeLatitude  Float?
+  homeLongitude Float?
+  createdAt     DateTime @default(now())
 }
 
 model ServiceType {
-  id               String        @id
+  id               String    @id
   name             String
   shortDescription String
   description      String
-  laborPrice       Int
+  price            Int
   durationMinutes  Int
   icon             String
-  isPopular        Boolean       @default(false)
-  sortOrder        Int           @default(0)
-  parts            ServicePart[]
+  isPopular        Boolean   @default(false)
+  sortOrder        Int       @default(0)
   bookings         Booking[]
-}
-
-model ServicePart {
-  id        String      @id @default(cuid())
-  serviceId String
-  partId    String
-  qty       Int         @default(1)
-  service   ServiceType @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  part      Part        @relation(fields: [partId], references: [id], onDelete: Cascade)
-
-  @@unique([serviceId, partId])
-}
-
-model Rider {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  passwordHash   String
-  name           String   @unique
-  phone          String?
-  homeAreaId     String?
-  homeCity       String?
-  homeLatitude   Float?
-  homeLongitude  Float?
-  createdAt      DateTime @default(now())
 }
 
 model Motorcycle {
@@ -111,29 +73,28 @@ model Motorcycle {
 }
 
 model Booking {
-  id                  String     @id @default(cuid())
-  code                String     @unique
-  riderName           String
-  riderPhone          String?
-  motorcycleId        String
-  dealerId            String
-  serviceId           String
-  date                String // YYYY-MM-DD (waktu lokal dealer)
-  timeSlot            String // HH:mm
-  status              String     @default("PENDING_STOCK_CHECK")
-  notes               String?
-  mileageAtService    Int?
-  estimatedTotal      Int        @default(0)
-  partsStatus         String? // available | transfer_needed | backorder
-  leadTimeDays        Int?
-  transferFromDealerId String?
-  reservedPartsJson   String? // snapshot alokasi stok: [{partId, qty}]
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
-  motorcycle          Motorcycle @relation(fields: [motorcycleId], references: [id])
-  dealer              Dealer     @relation(fields: [dealerId], references: [id])
-  service             ServiceType @relation(fields: [serviceId], references: [id])
-  workOrder           WorkOrder?
+  id               String      @id @default(cuid())
+  code             String      @unique
+  riderName        String
+  riderPhone       String?
+  motorcycleId     String
+  dealerId         String
+  serviceId        String
+  date             String // YYYY-MM-DD (waktu lokal dealer)
+  timeSlot         String // HH:mm
+  status           String      @default("PENDING")
+  statusReason     String? // alasan pending / pembatalan dari admin
+  notes            String?
+  mileageAtService Int?
+  estimatedTotal   Int         @default(0)
+  confirmedAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  motorcycle       Motorcycle  @relation(fields: [motorcycleId], references: [id])
+  dealer           Dealer      @relation(fields: [dealerId], references: [id])
+  service          ServiceType @relation(fields: [serviceId], references: [id])
+  workOrder        WorkOrder?
 
   @@index([dealerId, date])
   @@index([riderName])
@@ -141,23 +102,22 @@ model Booking {
 }
 
 model WorkOrder {
-  id                        String          @id @default(cuid())
-  bookingId                 String          @unique
-  dealerId                  String
-  status                    String          @default("CHECKED_IN")
-  technicianNote            String?
-  estimatedTotal            Int             @default(0)
-  additionalEstimateStatus  String          @default("NONE") // NONE | PENDING | APPROVED | REJECTED
-  additionalEstimateNote    String?
-  waitingPartsAt            DateTime?
-  checkedInAt               DateTime        @default(now())
-  completedAt               DateTime?
-  createdAt                 DateTime        @default(now())
-  updatedAt                 DateTime        @updatedAt
-  booking                   Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  dealer                    Dealer          @relation(fields: [dealerId], references: [id])
-  events                    WorkOrderEvent[]
-  estimateItems             EstimateItem[]
+  id                       String          @id @default(cuid())
+  bookingId                String          @unique
+  dealerId                 String
+  status                   String          @default("CHECKED_IN")
+  technicianNote           String?
+  estimatedTotal           Int             @default(0)
+  additionalEstimateStatus String          @default("NONE") // NONE | PENDING | APPROVED | REJECTED
+  additionalEstimateNote   String?
+  checkedInAt              DateTime        @default(now())
+  completedAt              DateTime?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  booking                  Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  dealer                   Dealer          @relation(fields: [dealerId], references: [id])
+  events                   WorkOrderEvent[]
+  estimateItems            EstimateItem[]
 
   @@index([dealerId, status])
 }
@@ -179,7 +139,6 @@ model EstimateItem {
   workOrderId String
   kind        String // JASA | PART
   description String
-  partNumber  String?
   qty         Int       @default(1)
   unitPrice   Int
   createdAt   DateTime  @default(now())

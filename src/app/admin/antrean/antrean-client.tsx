@@ -106,17 +106,16 @@ function QueueContent() {
   }
 
   const { bookings, kpis, dealer } = data;
-  const needAction = bookings.filter((b) =>
-    ["WAITING_APPROVAL", "PENDING_STOCK_CHECK", "READY_FOR_PICKUP", "WAITING_PARTS"].includes(b.status),
-  ).length;
+  const needAction = bookings.filter((b) => ["PENDING", "WAITING_APPROVAL", "READY_FOR_PICKUP"].includes(b.status)).length;
   const inProgress = bookings.filter((b) => ["CONFIRMED", "CHECKED_IN", "DIAGNOSING", "IN_PROGRESS", "QC"].includes(b.status)).length;
   const completed = bookings.filter((b) => b.status === "COMPLETED").length;
+  const cancelled = bookings.filter((b) => b.status === "CANCELLED").length;
 
   const stats = [
     { label: "Total booking", value: bookings.length, hint: `${kpis.todayBookings} jadwal hari ini` },
-    { label: "Perlu tindakan", value: needAction, hint: "Stok, persetujuan, atau serah terima", highlight: needAction > 0 },
+    { label: "Perlu tindakan", value: needAction, hint: "Konfirmasi dealer, persetujuan rider, atau serah terima", highlight: needAction > 0 },
     { label: "Sedang diproses", value: inProgress, hint: `${kpis.usedBaysToday}/${kpis.totalBays} bay terpakai hari ini` },
-    { label: "Selesai", value: completed, hint: "Tersimpan di riwayat VIN" },
+    { label: "Selesai", value: completed, hint: `${cancelled} booking dibatalkan` },
   ];
 
   return (

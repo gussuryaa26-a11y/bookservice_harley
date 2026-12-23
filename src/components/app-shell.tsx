@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Bike,
-  Boxes,
   CalendarPlus,
   ChevronRight,
   ClipboardList,
@@ -42,7 +41,7 @@ const RIDER_NAV: NavGroup[] = [
       { href: "/rider", label: "Ringkasan", icon: LayoutDashboard, exact: true },
       { href: "/garasi", label: "Garasi VIN", icon: Bike, prefixes: ["/garasi"] },
       { href: "/booking", label: "Booking Servis", icon: CalendarPlus, prefixes: ["/booking"] },
-      { href: "/rider/booking", label: "Work Order & Riwayat", icon: Activity, prefixes: ["/rider/booking"] },
+      { href: "/rider/booking", label: "Booking Saya", icon: Activity, prefixes: ["/rider/booking"] },
       { href: "/dealer", label: "Peta Dealer", icon: MapPin, prefixes: ["/dealer"] },
     ],
   },
@@ -54,7 +53,6 @@ const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin", label: "Ringkasan Dealer", icon: LayoutDashboard, exact: true },
       { href: "/admin/antrean", label: "Antrean Work Order", icon: ClipboardList, prefixes: ["/admin/antrean", "/admin/order"] },
-      { href: "/admin/stok", label: "Stok Suku Cadang", icon: Boxes, prefixes: ["/admin/stok"] },
       { href: "/dealer", label: "Peta Dealer", icon: MapPin, prefixes: ["/dealer"] },
     ],
   },
@@ -73,7 +71,7 @@ function isItemActive(pathname: string, item: NavItem): boolean {
 function getPageMeta(pathname: string, nav: NavGroup[]): { title: string; section: string } {
   if (pathname.startsWith("/admin/order/")) return { title: "Detail Work Order", section: "Antrean Work Order" };
   if (pathname.startsWith("/garasi/")) return { title: "Kartu Motor", section: "Garasi VIN" };
-  if (/^\/rider\/booking\/[^/]+$/.test(pathname)) return { title: "Detail Work Order", section: "Work Order & Riwayat" };
+  if (/^\/rider\/booking\/[^/]+$/.test(pathname)) return { title: "Detail Booking", section: "Booking Saya" };
   for (const group of nav) {
     for (const item of group.items) {
       if (isItemActive(pathname, item)) {
@@ -335,7 +333,7 @@ export function AppShell({
         <footer className="border-t border-line px-4 py-3 text-[length:var(--step--2)] text-ink-3 sm:px-6">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <p>H-D Service Hub Indonesia · Sistem informasi layanan servis · v1.0</p>
-            <p>Prototipe internal · Data part &amp; harga bersifat simulasi</p>
+            <p>Prototipe internal · Data layanan &amp; harga bersifat simulasi</p>
           </div>
         </footer>
       </div>

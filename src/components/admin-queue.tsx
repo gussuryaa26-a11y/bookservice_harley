@@ -3,29 +3,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Inbox, Search, X } from "lucide-react";
+import { ArrowRight, Inbox, Search, X } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
-import {
-  formatDateShort,
-  formatDateTime,
-  formatRupiah,
-  STATUS_HINTS,
-  STATUS_LABELS,
-  STATUS_ORDER,
-} from "@/lib/constants";
+import { formatDateShort, formatDateTime, formatRupiah, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const SORT_PRIORITY: Record<string, number> = {
-  WAITING_APPROVAL: 0,
-  PENDING_STOCK_CHECK: 1,
+  PENDING: 0,
+  WAITING_APPROVAL: 1,
   READY_FOR_PICKUP: 2,
   IN_PROGRESS: 3,
   DIAGNOSING: 4,
   CHECKED_IN: 5,
   CONFIRMED: 6,
-  WAITING_PARTS: 7,
-  QC: 8,
-  COMPLETED: 9,
+  QC: 7,
+  COMPLETED: 8,
+  CANCELLED: 9,
 };
 
 export function pendingEstimateTotal(booking: BookingApiItem): number {
@@ -33,21 +26,14 @@ export function pendingEstimateTotal(booking: BookingApiItem): number {
   return booking.workOrder.estimateItems.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
 }
 
-export function agingDays(booking: BookingApiItem): number {
-  const since = booking.workOrder?.waitingPartsAt ?? booking.updatedAt;
-  return Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / 86400000));
+function statusSubtext(booking: BookingApiItem): string | null {
+  if (booking.status === "PENDING") return booking.statusReason || "Menunggu keputusan dealer";
+  if (booking.status === "CANCELLED") return booking.statusReason ? `Alasan: ${booking.statusReason}` : "Dibatalkan";
+  if (booking.status === "WAITING_APPROVAL") return "Menunggu keputusan rider";
+  return null;
 }
 
-export function stockNote(booking: BookingApiItem): string {
-  if (booking.status !== "PENDING_STOCK_CHECK") return "";
-  if (booking.partsStatus === "backorder") return `Inden ± ${booking.leadTimeDays ?? 14} hari`;
-  return `Transfer ± ${booking.leadTimeDays ?? 2} hari`;
-}
-
-/**
- * Tabel antrean work order dengan filter status + pencarian yang tersinkron ke URL.
- * Dipakai oleh halaman Antrean Work Order dan dapat digunakan ulang di dashboard lain.
- */
+/** Tabel antrean booking dengan filter status + pencarian yang tersinkron ke URL. */
 export function AdminQueue({
   bookings,
   dealerId,
@@ -101,15 +87,7 @@ export function AdminQueue({
       .filter((b) => (activeStatus ? b.status === activeStatus : true))
       .filter((b) => {
         if (!query) return true;
-        const haystack = [
-          b.code,
-          b.riderName,
-          b.riderPhone ?? "",
-          b.motorcycle.model,
-          b.motorcycle.plateNumber ?? "",
-          b.motorcycle.vin,
-          b.service.name,
-        ]
+        const haystack = [b.code, b.riderName, b.riderPhone ?? "", b.motorcycle.model, b.motorcycle.plateNumber ?? "", b.motorcycle.vin, b.service.name]
           .join(" ")
           .toLowerCase();
         return haystack.includes(query);
@@ -187,10 +165,11 @@ export function AdminQueue({
           </span>
           <h3 className="display-md mt-[var(--space-m)]">Belum ada booking masuk.</h3>
           <p className="lead mt-[var(--space-s)] max-w-[52ch]">
-            Antrean dealer ini masih kosong. Booking dari rider akan muncul otomatis di sini beserta status stok part dan sisa bay.
+            Antrean dealer ini masih kosong. Booking dari rider akan muncul otomatis di sini untuk Anda konfirmasi, pending, atau
+            batalkan.
           </p>
           <Link href={`/dealer?dealer=${dealerId}`} className="btn btn-secondary mt-[var(--space-m)]">
-            Lihat halaman publik dealer <ArrowUpRight size={16} aria-hidden="true" />
+            Lihat peta dealer <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
       ) : filtered.length === 0 ? (
@@ -222,7 +201,6 @@ export function AdminQueue({
         </div>
       ) : (
         <>
-          {/* Tabel desktop */}
           <div className="card mt-[var(--space-m)] hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[920px] border-collapse text-left">
@@ -243,7 +221,7 @@ export function AdminQueue({
                 <tbody>
                   {filtered.map((booking) => {
                     const extra = pendingEstimateTotal(booking);
-                    const aging = booking.status === "WAITING_PARTS" ? agingDays(booking) : null;
+                    const subtext = statusSubtext(booking);
                     return (
                       <tr key={booking.id} className="border-t border-line align-top transition-colors hover:bg-base">
                         <td className="px-[var(--space-m)] py-[var(--space-s)]">
@@ -267,17 +245,9 @@ export function AdminQueue({
                           <p className="mt-0.5 text-[length:var(--step--1)] text-ink-2">{booking.timeSlot} WIB</p>
                           <p className="mt-0.5 text-[length:var(--step--2)] text-ink-3">Dibuat {formatDateTime(booking.createdAt, false)}</p>
                         </td>
-                        <td className="px-[var(--space-m)] py-[var(--space-s)]">
+                        <td className="max-w-[230px] px-[var(--space-m)] py-[var(--space-s)]">
                           <StatusBadge status={booking.status} />
-                          {aging !== null && (
-                            <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] font-semibold text-[color:var(--danger-text)]">Aging {aging} hari</p>
-                          )}
-                          {booking.status === "PENDING_STOCK_CHECK" && (
-                            <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] text-ink-3">{stockNote(booking)}</p>
-                          )}
-                          {booking.status === "WAITING_APPROVAL" && (
-                            <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] text-ink-3">Menunggu keputusan rider</p>
-                          )}
+                          {subtext && <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] leading-snug text-ink-3">{subtext}</p>}
                         </td>
                         <td className="whitespace-nowrap px-[var(--space-m)] py-[var(--space-s)] text-right">
                           <p className="font-semibold text-ink">{formatRupiah(booking.estimatedTotal)}</p>
@@ -285,7 +255,7 @@ export function AdminQueue({
                         </td>
                         <td className="px-[var(--space-m)] py-[var(--space-s)] text-right">
                           <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-sm">
-                            {booking.status === "COMPLETED" ? "Lihat" : "Kelola"} <ArrowRight size={14} aria-hidden="true" />
+                            {["COMPLETED", "CANCELLED"].includes(booking.status) ? "Lihat" : "Kelola"} <ArrowRight size={14} aria-hidden="true" />
                           </Link>
                         </td>
                       </tr>
@@ -296,11 +266,10 @@ export function AdminQueue({
             </div>
           </div>
 
-          {/* Kartu mobile */}
           <ul className="mt-[var(--space-m)] flex flex-col gap-[var(--space-m)] md:hidden">
             {filtered.map((booking) => {
               const extra = pendingEstimateTotal(booking);
-              const aging = booking.status === "WAITING_PARTS" ? agingDays(booking) : null;
+              const subtext = statusSubtext(booking);
               return (
                 <li key={booking.id} className="card p-[var(--space-m)]">
                   <div className="flex flex-wrap items-center justify-between gap-[var(--space-2xs)]">
@@ -317,11 +286,9 @@ export function AdminQueue({
                     {formatDateShort(booking.date)} · {booking.timeSlot} WIB · {formatRupiah(booking.estimatedTotal)}
                     {extra > 0 ? ` (+ ${formatRupiah(extra)} tambahan)` : ""}
                   </p>
-                  {aging !== null && <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] font-semibold text-[color:var(--danger-text)]">Aging WIP {aging} hari</p>}
-                  {booking.status === "PENDING_STOCK_CHECK" && <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-[color:var(--warning-text)]">{stockNote(booking)}</p>}
-                  <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-3">{STATUS_HINTS[booking.status]}</p>
+                  {subtext && <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-3">{subtext}</p>}
                   <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-block mt-[var(--space-m)]">
-                    {booking.status === "COMPLETED" ? "Lihat detail" : "Kelola work order"} <ArrowRight size={15} aria-hidden="true" />
+                    {["COMPLETED", "CANCELLED"].includes(booking.status) ? "Lihat detail" : "Kelola booking"} <ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 </li>
               );

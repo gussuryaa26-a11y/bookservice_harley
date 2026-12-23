@@ -1,15 +1,27 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, MapPin, ReceiptText } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, ReceiptText, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
 import {
-  ACTIVE_BAY_STATUSES,
   formatDateShort,
   formatRupiah,
+  isBookingActive,
   STATUS_HINTS,
   STATUS_LABELS,
   STATUS_ORDER,
 } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
+
+const PROGRESS_ORDER = [
+  "PENDING",
+  "CONFIRMED",
+  "CHECKED_IN",
+  "DIAGNOSING",
+  "WAITING_APPROVAL",
+  "IN_PROGRESS",
+  "QC",
+  "READY_FOR_PICKUP",
+  "COMPLETED",
+];
 
 export function pendingEstimateTotal(booking: BookingApiItem): number {
   if (booking.workOrder?.additionalEstimateStatus !== "PENDING") return 0;
@@ -17,15 +29,16 @@ export function pendingEstimateTotal(booking: BookingApiItem): number {
 }
 
 export function BookingCard({ booking }: { booking: BookingApiItem }) {
-  const active = booking.status !== "COMPLETED";
-  const stageIndex = STATUS_ORDER.indexOf(booking.status as (typeof STATUS_ORDER)[number]);
-  const percent = Math.round(((stageIndex + 1) / STATUS_ORDER.length) * 100);
+  const active = isBookingActive(booking.status);
+  const cancelled = booking.status === "CANCELLED";
+  const stageIndex = Math.max(0, PROGRESS_ORDER.indexOf(booking.status));
+  const percent = Math.round(((stageIndex + 1) / PROGRESS_ORDER.length) * 100);
   const pendingTotal = pendingEstimateTotal(booking);
   const isWaitingApproval = booking.status === "WAITING_APPROVAL";
-  const isPendingStock = booking.status === "PENDING_STOCK_CHECK";
+  const isPending = booking.status === "PENDING";
 
   return (
-    <article className={`card flex h-full flex-col p-[var(--space-m)] ${active ? "" : "bg-surface"}`}>
+    <article className="card flex h-full flex-col p-[var(--space-m)]">
       <div className="flex flex-wrap items-center justify-between gap-[var(--space-2xs)]">
         <span className="font-mono text-[length:var(--step--1)] font-medium tracking-[0.04em] text-ink-3">{booking.code}</span>
         <StatusBadge status={booking.status} />
@@ -58,7 +71,7 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
           <ReceiptText size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
           <dt className="sr-only">Estimasi biaya</dt>
           <dd className="text-ink-2">
-            Estimasi awal <span className="font-semibold text-ink">{formatRupiah(booking.estimatedTotal)}</span>
+            Estimasi paket <span className="font-semibold text-ink">{formatRupiah(booking.estimatedTotal)}</span>
           </dd>
         </div>
       </dl>
@@ -72,22 +85,21 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
         </div>
       )}
 
-      {isPendingStock && (
-        <div className="mt-[var(--space-s)] border-l-[3px] border-[color:var(--warning-text)] bg-[color:var(--warning-bg)] p-[var(--space-xs)] text-[color:var(--warning-text)]">
-          <p className="text-[length:var(--step--1)] leading-snug">
-            {booking.partsStatus === "transfer_needed" && (
-              <>
-                Part perlu <strong>transfer antar-cabang</strong>
-                {booking.leadTimeDays ? ` (± ${booking.leadTimeDays} hari)` : ""}. Jadwal ditahan sampai stok tiba.
-              </>
-            )}
-            {booking.partsStatus === "backorder" && (
-              <>
-                Part sedang <strong>inden</strong> dengan estimasi {booking.leadTimeDays ?? 14} hari. Jadwal belum disahkan.
-              </>
-            )}
-            {!booking.partsStatus && "Jadwal menunggu verifikasi stok part."}
+      {isPending && (
+        <div className="mt-[var(--space-s)] border-l-[3px] border-accent bg-[color:var(--warning-bg)] p-[var(--space-xs)] text-[color:var(--warning-text)]">
+          <p className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em]">Menunggu keputusan dealer</p>
+          <p className="mt-1 text-[length:var(--step--1)] leading-snug">
+            {booking.statusReason || "Admin dealer akan mengonfirmasi atau membatalkan booking sesuai ketersediaan suku cadang dan slot."}
           </p>
+        </div>
+      )}
+
+      {cancelled && (
+        <div className="mt-[var(--space-s)] border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-xs)] text-[color:var(--danger-text)]">
+          <p className="flex items-center gap-1.5 text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em]">
+            <XCircle size={15} aria-hidden="true" /> Booking dibatalkan
+          </p>
+          <p className="mt-1 text-[length:var(--step--1)] leading-snug">{booking.statusReason || "Dibatalkan oleh dealer."}</p>
         </div>
       )}
 
@@ -97,15 +109,15 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
             <div className="mb-[var(--space-2xs)] flex items-center justify-between gap-[var(--space-xs)] text-[length:var(--step--2)]">
               <span className="font-semibold uppercase tracking-[0.08em] text-ink-2">{STATUS_LABELS[booking.status]}</span>
               <span className="font-mono text-ink-3">
-                Tahap {stageIndex + 1}/{STATUS_ORDER.length}
+                Tahap {stageIndex + 1}/{PROGRESS_ORDER.length}
               </span>
             </div>
             <div
               className="progress-track"
               role="progressbar"
-              aria-label="Tahap work order"
+              aria-label="Tahap booking"
               aria-valuemin={1}
-              aria-valuemax={STATUS_ORDER.length}
+              aria-valuemax={PROGRESS_ORDER.length}
               aria-valuenow={stageIndex + 1}
               aria-valuetext={STATUS_LABELS[booking.status]}
             >
@@ -115,7 +127,7 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
           </div>
         )}
         <Link href={`/rider/booking/${booking.id}`} className={`btn btn-block ${active ? "btn-primary" : "btn-secondary"}`}>
-          {isWaitingApproval ? "Tinjau & setujui" : active ? "Lacak servis" : "Lihat riwayat"}
+          {isWaitingApproval ? "Tinjau & setujui" : active ? "Lacak booking" : "Lihat detail"}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
@@ -123,10 +135,8 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
   );
 }
 
-export function countActive(bookings: BookingApiItem[]): number {
-  return bookings.filter((b) => b.status !== "COMPLETED").length;
+export function countActiveBookings(bookings: BookingApiItem[]): number {
+  return bookings.filter((b) => isBookingActive(b.status)).length;
 }
 
-export function isBayActive(status: string): boolean {
-  return ACTIVE_BAY_STATUSES.includes(status);
-}
+export { STATUS_ORDER };

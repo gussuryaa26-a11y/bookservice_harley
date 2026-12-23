@@ -5,7 +5,7 @@ import { todayJakartaKey } from "@/lib/constants";
 export const BOOKING_INCLUDE = {
   motorcycle: true,
   dealer: true,
-  service: { include: { parts: { include: { part: true } } } },
+  service: true,
   workOrder: {
     include: {
       estimateItems: { orderBy: { createdAt: "asc" } },

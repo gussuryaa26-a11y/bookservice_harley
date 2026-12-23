@@ -62,7 +62,7 @@ interface ExistingMotorcycle {
 }
 
 type LookupState =
-  | { source: "database"; motorcycle: ExistingMotorcycle; history: Array<{ id: string; date: string; serviceName: string; dealerName: string }> }
+  | { source: "database"; motorcycle: ExistingMotorcycle }
   | { source: "vin_decoder" | "not_found"; message: string }
   | null;
 
@@ -186,7 +186,7 @@ function GarageContent() {
         return;
       }
       if (data.source === "database") {
-        setLookup({ source: "database", motorcycle: data.motorcycle, history: data.history ?? [] });
+        setLookup({ source: "database", motorcycle: data.motorcycle });
         return;
       }
       const decoded = data.data as { model?: string; year?: number; color?: string; sourceType?: string };
@@ -415,9 +415,6 @@ function GarageContent() {
                       <p className="mt-1 text-[length:var(--step--1)] text-ink-3">
                         {moto.color ? `${moto.color} · ` : ""}
                         {formatNumber(moto.mileage)} km
-                        {moto.lastService
-                          ? ` · servis terakhir ${formatDateShort(moto.lastService.date)} di ${moto.lastService.dealerName}`
-                          : " · belum ada riwayat servis"}
                       </p>
                     </div>
                   </div>
@@ -439,9 +436,6 @@ function GarageContent() {
                   <div className="mt-[var(--space-m)] flex flex-wrap items-center gap-[var(--space-2xs)] border-t border-line pt-[var(--space-s)]">
                     <Link href={`/booking?motor=${moto.id}`} className="btn btn-primary btn-sm">
                       <CalendarCheck size={15} aria-hidden="true" /> Booking servis
-                    </Link>
-                    <Link href={`/garasi/${moto.id}`} className="btn btn-secondary btn-sm">
-                      Detail &amp; riwayat
                     </Link>
                     <button
                       type="button"
@@ -563,11 +557,10 @@ function GarageContent() {
                     <Info size={16} aria-hidden="true" /> Motor sudah terdaftar
                   </p>
                   <p className="mt-1 text-[length:var(--step--1)] leading-snug">
-                    <strong>{lookup.motorcycle.model} {lookup.motorcycle.year}</strong> ({lookup.motorcycle.vin}) ada di garasi{" "}
-                    {lookup.motorcycle.ownerName}.{" "}
-                    {lookup.history.length > 0
-                      ? `Riwayat servis terakhir: ${formatDateShort(lookup.history[0].date)} — ${lookup.history[0].serviceName} di ${lookup.history[0].dealerName}.`
-                      : "Belum ada riwayat servis selesai."}
+                    <strong>{lookup.motorcycle.model} {lookup.motorcycle.year}</strong> ({lookup.motorcycle.vin}) sudah terdaftar
+                    {lookup.motorcycle.ownerName === riderName
+                      ? " di garasi Anda."
+                      : " di garasi rider lain. VIN dan nomor polisi tidak dapat didaftarkan ulang."}
                   </p>
                   {lookup.motorcycle.ownerName === riderName && (
                     <button type="button" onClick={() => startEdit(lookup.motorcycle)} className="btn btn-secondary btn-sm mt-[var(--space-xs)]">
@@ -768,8 +761,8 @@ function GarageContent() {
               {deleteTarget?.model} {deleteTarget?.year}
               {deleteTarget?.plateNumber ? ` (${deleteTarget.plateNumber})` : ""}
             </strong>{" "}
-            akan dihapus dari garasi Anda. Tindakan ini tidak dapat dibatalkan. Motor yang sudah memiliki riwayat booking tidak
-            dapat dihapus.
+            akan dihapus dari garasi Anda. Tindakan ini tidak dapat dibatalkan. Motor yang sudah memiliki booking tidak dapat
+            dihapus.
           </p>
           <div className="mt-[var(--space-l)] flex flex-col-reverse gap-[var(--space-xs)] sm:flex-row sm:justify-end">
             <button type="button" onClick={closeDeleteDialog} className="btn btn-secondary" autoFocus disabled={deleting}>

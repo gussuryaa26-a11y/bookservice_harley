@@ -36,20 +36,11 @@ export async function GET(request: Request) {
   });
 
   const activeToday = bookings.filter((b) => b.date === today && ACTIVE_BAY_STATUSES.includes(b.status));
-  const thisMonth = bookings.filter((b) => monthKeyJakarta(b.createdAt) === month);
-
-  const waitingPartsBookings = bookings.filter(
-    (b) => b.workOrder?.status === "WAITING_PARTS" || b.status === "WAITING_PARTS",
-  );
-  const agingDays = waitingPartsBookings.map((b) => {
-    const since = b.workOrder?.waitingPartsAt ?? b.workOrder?.updatedAt ?? b.updatedAt;
-    return Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / 86400000));
-  });
-
-  const pendingApproval = bookings.filter(
+  const pendingBookings = bookings.filter((b) => b.status === "PENDING");
+  const waitingApproval = bookings.filter(
     (b) => b.status === "WAITING_APPROVAL" || b.workOrder?.additionalEstimateStatus === "PENDING",
   );
-  const pendingValue = pendingApproval.reduce((sum, b) => {
+  const pendingApprovalValue = waitingApproval.reduce((sum, b) => {
     if (b.workOrder?.additionalEstimateStatus !== "PENDING") return sum;
     return sum + b.workOrder.estimateItems.reduce((s, item) => s + item.unitPrice * item.qty, 0);
   }, 0);
@@ -71,17 +62,20 @@ export async function GET(request: Request) {
       month,
       kpis: {
         totalBookings: bookings.length,
-        monthBookings: thisMonth.length,
+        monthBookings: bookings.filter((b) => monthKeyJakarta(b.createdAt) === month).length,
         todayBookings: bookings.filter((b) => b.date === today).length,
         usedBaysToday: activeToday.length,
         totalBays: dealer.totalBays,
         remainingBaysToday: Math.max(0, dealer.totalBays - activeToday.length),
-        waitingParts: waitingPartsBookings.length,
-        maxAgingDays: agingDays.length > 0 ? Math.max(...agingDays) : 0,
-        pendingApproval: pendingApproval.length,
-        pendingApprovalValue: pendingValue,
+        pendingConfirmation: pendingBookings.length,
+        pendingToday: pendingBookings.filter((b) => b.date === today).length,
+        confirmedToday: bookings.filter((b) => b.date === today && b.status === "CONFIRMED").length,
+        waitingApproval: waitingApproval.length,
+        pendingApprovalValue,
         readyForPickup: bookings.filter((b) => b.status === "READY_FOR_PICKUP").length,
         inProgress: bookings.filter((b) => ["DIAGNOSING", "IN_PROGRESS", "QC"].includes(b.status)).length,
+        cancelled: bookings.filter((b) => b.status === "CANCELLED").length,
+        completed: bookings.filter((b) => b.status === "COMPLETED").length,
       },
       bookings,
     },

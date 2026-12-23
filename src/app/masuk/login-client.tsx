@@ -327,7 +327,7 @@ export function LoginClient() {
                           </p>
                         ) : null}
                         <p id="rider-password-hint" className="field-hint">
-                          Password bersifat rahasia dan tidak pernah ditampilkan di linimasa atau riwayat servis.
+                          Password bersifat rahasia dan tidak pernah ditampilkan di halaman mana pun.
                         </p>
                       </div>
                     </div>

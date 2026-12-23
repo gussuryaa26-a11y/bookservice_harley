@@ -7,6 +7,7 @@ import { AlertCircle, CalendarCheck, CheckCircle2, Clock, RefreshCw } from "luci
 import { RoleGate } from "@/components/role-gate";
 import { BookingCard } from "@/components/booking-card";
 import { useSession } from "@/components/providers";
+import { isBookingActive } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 function BookingsContent() {
@@ -14,18 +15,17 @@ function BookingsContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tab = searchParams.get("tab") === "riwayat" ? "riwayat" : "aktif";
+  const tab = searchParams.get("tab") === "selesai" ? "selesai" : "aktif";
 
   const [bookings, setBookings] = useState<BookingApiItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    if (!riderName) return;
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/bookings?rider=${encodeURIComponent(riderName)}`, { cache: "no-store" });
+      const res = await fetch("/api/bookings", { cache: "no-store" });
       if (!res.ok) throw new Error("gagal");
       const data = (await res.json()) as { bookings: BookingApiItem[] };
       setBookings(data.bookings);
@@ -34,40 +34,37 @@ function BookingsContent() {
     } finally {
       setLoading(false);
     }
-  }, [riderName]);
+  }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const active = useMemo(
-    () =>
-      bookings
-        .filter((b) => b.status !== "COMPLETED")
-        .sort((a, b) => `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`)),
+    () => bookings.filter((b) => isBookingActive(b.status)).sort((a, b) => `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`)),
     [bookings],
   );
-  const history = useMemo(
-    () => bookings.filter((b) => b.status === "COMPLETED").sort((a, b) => b.date.localeCompare(a.date)),
+  const finished = useMemo(
+    () => bookings.filter((b) => !isBookingActive(b.status)).sort((a, b) => b.date.localeCompare(a.date)),
     [bookings],
   );
-  const shown = tab === "riwayat" ? history : active;
+  const shown = tab === "selesai" ? finished : active;
 
-  const setTab = (next: "aktif" | "riwayat") => {
-    router.replace(next === "riwayat" ? `${pathname}?tab=riwayat` : pathname, { scroll: false });
+  const setTab = (next: "aktif" | "selesai") => {
+    router.replace(next === "selesai" ? `${pathname}?tab=selesai` : pathname, { scroll: false });
   };
 
   return (
     <div className="border-b border-line bg-base">
       <div className="border-b border-line bg-surface">
-        <div className="container-hd flex flex-col gap-[var(--space-m)] py-[var(--space-xl)] md:flex-row md:items-end md:justify-between">
+        <div className="container-hd flex flex-col gap-[var(--space-m)] py-[var(--space-l)] md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow">Booking servis</p>
             <h1 className="display-xl mt-[var(--space-s)]">
-              Servis <span className="text-accent-text">Anda.</span>
+              Booking <span className="text-accent-text">Saya.</span>
             </h1>
-            <p className="lead mt-[var(--space-s)] max-w-[52ch]">
-              Pantau setiap tahap work order, setujui estimasi tambahan, dan buka kembali riwayat servis lintas cabang.
+            <p className="lead mt-[var(--space-s)] max-w-[58ch]">
+              Pantau keputusan dealer atas booking Anda, lacak progres pengerjaan, dan setujui estimasi biaya tambahan.
             </p>
           </div>
           <Link href="/booking" className="btn btn-primary shrink-0 self-start md:self-auto">
@@ -76,14 +73,13 @@ function BookingsContent() {
         </div>
       </div>
 
-      <div className="container-hd py-[var(--space-xl)]">
-        {/* Tabs */}
+      <div className="container-hd py-[var(--space-l)]">
         <div className="flex flex-wrap items-center justify-between gap-[var(--space-s)] border-b border-line">
           <div role="tablist" aria-label="Filter booking" className="flex gap-[var(--space-2xs)]">
             {(
               [
-                { key: "aktif", label: "Sedang berjalan", count: active.length, icon: Clock },
-                { key: "riwayat", label: "Riwayat selesai", count: history.length, icon: CheckCircle2 },
+                { key: "aktif", label: "Aktif", count: active.length, icon: Clock },
+                { key: "selesai", label: "Selesai & dibatalkan", count: finished.length, icon: CheckCircle2 },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -101,14 +97,12 @@ function BookingsContent() {
                   onKeyDown={(event) => {
                     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                       event.preventDefault();
-                      const next = item.key === "aktif" ? "riwayat" : "aktif";
+                      const next = item.key === "aktif" ? "selesai" : "aktif";
                       setTab(next);
                       document.getElementById(`tab-${next}`)?.focus();
                     }
                   }}
-                  className={`relative inline-flex min-h-[48px] items-center gap-2 px-[var(--space-xs)] font-display text-[length:var(--step-2)] font-bold uppercase transition-colors ${
-                    selected ? "text-ink" : "text-ink-3 hover:text-ink"
-                  }`}
+                  className={`relative inline-flex min-h-[48px] items-center gap-2 px-[var(--space-xs)] font-display text-[length:var(--step-2)] font-bold uppercase transition-colors ${selected ? "text-ink" : "text-ink-3 hover:text-ink"}`}
                 >
                   <Icon size={18} aria-hidden="true" />
                   {item.label}
@@ -120,18 +114,10 @@ function BookingsContent() {
               );
             })}
           </div>
-          <p className="hidden pb-[var(--space-xs)] text-[length:var(--step--1)] text-ink-3 md:block">
-            {riderName ? `Akun: ${riderName}` : ""}
-          </p>
+          <p className="hidden pb-[var(--space-xs)] text-[length:var(--step--1)] text-ink-3 md:block">{riderName ? `Akun: ${riderName}` : ""}</p>
         </div>
 
-        <div
-          id={`panel-${tab}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${tab}`}
-          tabIndex={0}
-          className="mt-[var(--space-l)] outline-none"
-        >
+        <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-[var(--space-l)] outline-none">
           {loading ? (
             <div className="grid gap-[var(--space-m)] md:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Memuat booking">
               {[0, 1, 2].map((n) => (
@@ -152,63 +138,44 @@ function BookingsContent() {
                   <p className="mt-1 text-ink-2">{error}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => void load()} className="btn btn-secondary">
-                <RefreshCw size={16} aria-hidden="true" /> Coba lagi
-              </button>
+              <button type="button" onClick={() => void load()} className="btn btn-secondary"><RefreshCw size={16} aria-hidden="true" /> Coba lagi</button>
             </div>
           ) : bookings.length === 0 ? (
             <div className="card p-[var(--space-l)]">
-              <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true">
-                <CalendarCheck size={24} />
-              </span>
+              <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true"><CalendarCheck size={24} /></span>
               <h2 className="display-md mt-[var(--space-m)]">Belum ada booking servis.</h2>
-              <p className="lead mt-[var(--space-s)] max-w-[48ch]">
-                Pilih motor di garasi, dealer resmi terdekat, dan paket servis. Kami akan mengecek stok part serta sisa bay
-                sebelum jadwal disahkan.
+              <p className="lead mt-[var(--space-s)] max-w-[52ch]">
+                Pilih motor di garasi, dealer resmi terdekat, dan paket servis. Booking akan dikirim dengan status Pending untuk
+                dikonfirmasi Admin Dealer.
               </p>
               <div className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] sm:flex-row">
-                <Link href="/booking" className="btn btn-primary">
-                  <CalendarCheck size={17} aria-hidden="true" /> Mulai booking
-                </Link>
-                <Link href="/garasi" className="btn btn-secondary">
-                  Buka garasi
-                </Link>
+                <Link href="/booking" className="btn btn-primary"><CalendarCheck size={17} aria-hidden="true" /> Mulai booking</Link>
+                <Link href="/garasi" className="btn btn-secondary">Buka garasi</Link>
               </div>
             </div>
           ) : shown.length === 0 ? (
             <div className="card p-[var(--space-l)]">
               {tab === "aktif" ? (
                 <>
-                  <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-[color:var(--success)]" aria-hidden="true">
-                    <CheckCircle2 size={24} />
-                  </span>
-                  <h2 className="display-md mt-[var(--space-m)]">Semua servis sudah selesai.</h2>
-                  <p className="lead mt-[var(--space-s)] max-w-[48ch]">
-                    Tidak ada work order yang sedang berjalan. Riwayat lengkapnya tersimpan di tab Riwayat Selesai dan di arsip VIN
-                    motor Anda.
+                  <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-[color:var(--success)]" aria-hidden="true"><CheckCircle2 size={24} /></span>
+                  <h2 className="display-md mt-[var(--space-m)]">Tidak ada booking aktif.</h2>
+                  <p className="lead mt-[var(--space-s)] max-w-[52ch]">
+                    Semua booking Anda sudah selesai atau dibatalkan. Booking yang sudah selesai tetap bisa dilihat di tab Selesai
+                    &amp; Dibatalkan.
                   </p>
                   <div className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] sm:flex-row">
-                    <Link href="/booking" className="btn btn-primary">
-                      <CalendarCheck size={17} aria-hidden="true" /> Jadwalkan servis berikutnya
-                    </Link>
-                    <button type="button" onClick={() => setTab("riwayat")} className="btn btn-secondary">
-                      Lihat riwayat selesai
-                    </button>
+                    <Link href="/booking" className="btn btn-primary"><CalendarCheck size={17} aria-hidden="true" /> Buat booking baru</Link>
+                    <button type="button" onClick={() => setTab("selesai")} className="btn btn-secondary">Lihat selesai &amp; dibatalkan</button>
                   </div>
                 </>
               ) : (
                 <>
-                  <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true">
-                    <Clock size={24} />
-                  </span>
-                  <h2 className="display-md mt-[var(--space-m)]">Belum ada servis yang selesai.</h2>
-                  <p className="lead mt-[var(--space-s)] max-w-[48ch]">
-                    Riwayat akan terisi otomatis setelah work order pertama Anda berstatus Selesai. Anda bisa memantaunya di tab
-                    Sedang Berjalan.
+                  <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true"><Clock size={24} /></span>
+                  <h2 className="display-md mt-[var(--space-m)]">Belum ada booking yang selesai atau dibatalkan.</h2>
+                  <p className="lead mt-[var(--space-s)] max-w-[52ch]">
+                    Booking yang sudah selesai atau dibatalkan akan muncul di tab ini. Booking aktif dapat dipantau di tab Aktif.
                   </p>
-                  <button type="button" onClick={() => setTab("aktif")} className="btn btn-primary mt-[var(--space-m)]">
-                    Lihat booking aktif
-                  </button>
+                  <button type="button" onClick={() => setTab("aktif")} className="btn btn-primary mt-[var(--space-m)]">Lihat booking aktif</button>
                 </>
               )}
             </div>

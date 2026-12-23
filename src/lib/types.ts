@@ -20,7 +20,6 @@ export interface MotorcycleSummary {
   sourceType: string;
   ownerName: string;
   createdAt: string | Date;
-  lastService: { date: string; serviceName: string; dealerName: string } | null;
   activeBookings: number;
   nextBooking: {
     id: string;
@@ -63,28 +62,10 @@ export interface ServiceItem {
   name: string;
   shortDescription: string;
   description: string;
-  laborPrice: number;
+  price: number;
   durationMinutes: number;
   icon: string;
   isPopular: boolean;
-  parts: Array<{
-    partId: string;
-    partNumber: string;
-    name: string;
-    category: string;
-    price: number;
-    qty: number;
-  }>;
-  partsTotal: number;
-  estimatedTotal: number;
-}
-
-export interface PartItem {
-  id: string;
-  partNumber: string;
-  name: string;
-  category: string;
-  price: number;
 }
 
 export interface BookingApiItem {
@@ -95,13 +76,12 @@ export interface BookingApiItem {
   date: string;
   timeSlot: string;
   status: string;
+  statusReason: string | null;
   notes: string | null;
   mileageAtService: number | null;
   estimatedTotal: number;
-  partsStatus: string | null;
-  leadTimeDays: number | null;
-  transferFromDealerId: string | null;
-  reservedPartsJson: string | null;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
   createdAt: string;
   updatedAt: string;
   motorcycle: {
@@ -127,12 +107,8 @@ export interface BookingApiItem {
   service: {
     id: string;
     name: string;
-    laborPrice: number;
+    price: number;
     durationMinutes: number;
-    parts: Array<{
-      qty: number;
-      part: { partNumber: string; name: string; price: number; category: string };
-    }>;
   };
   workOrder: {
     id: string;
@@ -141,14 +117,12 @@ export interface BookingApiItem {
     estimatedTotal: number;
     additionalEstimateStatus: string;
     additionalEstimateNote: string | null;
-    waitingPartsAt: string | null;
     checkedInAt: string;
     completedAt: string | null;
     estimateItems: Array<{
       id: string;
       kind: string;
       description: string;
-      partNumber: string | null;
       qty: number;
       unitPrice: number;
       createdAt: string;
@@ -170,59 +144,15 @@ export interface AdminKpis {
   usedBaysToday: number;
   totalBays: number;
   remainingBaysToday: number;
-  waitingParts: number;
-  maxAgingDays: number;
-  pendingApproval: number;
+  pendingConfirmation: number;
+  pendingToday: number;
+  confirmedToday: number;
+  waitingApproval: number;
   pendingApprovalValue: number;
   readyForPickup: number;
   inProgress: number;
-}
-
-export interface StockOtherDealer {
-  dealerId: string;
-  dealerName: string;
-  shortName: string;
-  city: string;
-  island: string;
-  stockQty: number;
-  reservedQty: number;
-  freeQty: number;
-  transferDays: number;
-}
-
-export interface StockPartRow {
-  id: string;
-  partNumber: string;
-  name: string;
-  category: string;
-  price: number;
-  stockQty: number;
-  reservedQty: number;
-  freeQty: number;
-  leadTimeDays: number;
-  transferDays: number;
-  networkFree: number;
-  status: "available" | "transfer_needed" | "backorder";
-  others: StockOtherDealer[];
-}
-
-export interface StockDashboardData {
-  dealer: { id: string; name: string; shortName: string; city: string; totalBays: number };
-  generatedAt: string;
-  categories: string[];
-  summary: {
-    totalSkus: number;
-    dealerFree: number;
-    dealerReserved: number;
-    dealerStock: number;
-    networkFree: number;
-    outOfStock: number;
-    transferAvailable: number;
-    backorder: number;
-    lowStock: number;
-    reservedValue: number;
-  };
-  parts: StockPartRow[];
+  cancelled: number;
+  completed: number;
 }
 
 export interface AdminDashboardData {

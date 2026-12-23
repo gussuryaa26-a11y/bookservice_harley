@@ -35,17 +35,15 @@ const DEALERS = [
     latitude: -6.217464464885831,
     longitude: 106.77751025837058,
     totalBays: 5,
-    hoursJson: weekHours(
-      {
-        0: ["09:00", "15:00"],
-        1: ["09:00", "17:00"],
-        2: ["09:00", "17:00"],
-        3: ["09:00", "17:00"],
-        4: ["09:00", "17:00"],
-        5: ["09:00", "17:00"],
-        6: ["09:00", "15:00"],
-      },
-    ),
+    hoursJson: weekHours({
+      0: ["09:00", "15:00"],
+      1: ["09:00", "17:00"],
+      2: ["09:00", "17:00"],
+      3: ["09:00", "17:00"],
+      4: ["09:00", "17:00"],
+      5: ["09:00", "17:00"],
+      6: ["09:00", "15:00"],
+    }),
     workshopNote: "Bengkel: Sen–Jum 09.00–17.00 · Sab–Min 09.00–15.00",
   },
   {
@@ -149,107 +147,30 @@ const DEALERS = [
   },
 ];
 
-const PARTS = [
-  { id: "63798-99A", partNumber: "63798-99A", name: "Genuine Oil Filter", category: "Servis Berkala", price: 285000 },
-  { id: "62600026", partNumber: "62600026", name: "SYN3 Full Synthetic 20W-50 (1 Quart)", category: "Oli & Cairan", price: 245000 },
-  { id: "62600033", partNumber: "62600033", name: "Primary Chaincase Lubricant (1 Quart)", category: "Oli & Cairan", price: 265000 },
-  { id: "62600031", partNumber: "62600031", name: "SYN3 Transmission Fluid (1 Quart)", category: "Oli & Cairan", price: 255000 },
-  { id: "29400051", partNumber: "29400051", name: "Screamin' Eagle High-Flow Air Filter Kit", category: "Performance", price: 1850000 },
-  { id: "41806-06", partNumber: "41806-06", name: "Genuine Brake Pad Set — Front/Rear", category: "Rem", price: 685000 },
-  { id: "43198-18", partNumber: "43198-18", name: "Michelin Scorcher 11 Rear Tire", category: "Ban", price: 2850000 },
-];
-
-// [stockQty, reservedQty, leadTimeDays, transferDays] per dealer (urutan sesuai DEALERS).
-const STOCK: Record<string, Array<[number, number, number, number]>> = {
-  "63798-99A": [
-    [10, 4, 7, 2],
-    [14, 6, 7, 2],
-    [8, 3, 7, 2],
-    [6, 2, 10, 2],
-    [9, 4, 7, 2],
-    [12, 5, 7, 2],
-  ],
-  "62600026": [
-    [32, 18, 10, 2],
-    [40, 24, 10, 2],
-    [28, 16, 10, 3],
-    [24, 12, 12, 3],
-    [30, 18, 10, 3],
-    [22, 20, 10, 3],
-  ],
-  "62600033": [
-    [6, 2, 14, 3],
-    [8, 4, 14, 3],
-    [5, 3, 14, 3],
-    [4, 2, 14, 3],
-    [8, 4, 14, 3],
-    [8, 4, 14, 3],
-  ],
-  "62600031": [
-    [8, 4, 10, 2],
-    [10, 5, 10, 2],
-    [6, 3, 10, 2],
-    [6, 3, 10, 2],
-    [8, 4, 10, 2],
-    [8, 4, 10, 2],
-  ],
-  "29400051": [
-    [2, 1, 21, 2],
-    [1, 1, 21, 2],
-    [1, 1, 21, 2],
-    [0, 0, 21, 3],
-    [0, 0, 21, 1],
-    [0, 0, 21, 3],
-  ],
-  "41806-06": [
-    [5, 2, 12, 2],
-    [6, 3, 12, 2],
-    [4, 2, 12, 2],
-    [1, 1, 12, 2],
-    [5, 3, 12, 3],
-    [6, 3, 12, 3],
-  ],
-  "43198-18": [
-    [1, 0, 30, 3],
-    [0, 0, 30, 4],
-    [0, 0, 30, 4],
-    [0, 0, 30, 4],
-    [1, 0, 30, 1],
-    [2, 1, 30, 3],
-  ],
-};
-
 const SERVICES = [
   {
     id: "general-service",
     name: "Servis Berkala",
     shortDescription: "General service — oli, filter, cairan, dan 20 titik pemeriksaan.",
     description:
-      "Paket perawatan rutin untuk menjaga performa mesin V-Twin Anda. Termasuk penggantian oli mesin SYN3, filter oli, pelumasan primary chaincase, dan pengecekan menyeluruh.",
-    laborPrice: 850000,
+      "Paket perawatan rutin untuk menjaga performa mesin V-Twin Anda. Termasuk penggantian oli mesin, filter oli, pelumasan primary chaincase, cairan transmisi, dan pengecekan menyeluruh.",
+    price: 2635000,
     durationMinutes: 120,
     icon: "wrench",
     isPopular: true,
     sortOrder: 1,
-    parts: [
-      { partId: "63798-99A", qty: 1 },
-      { partId: "62600026", qty: 4 },
-      { partId: "62600033", qty: 1 },
-      { partId: "62600031", qty: 1 },
-    ],
   },
   {
     id: "stage1",
     name: "Stage 1 Performance",
     shortDescription: "High-flow air filter, remap ECM, dan pengecekan performa.",
     description:
-      "Tingkatkan respons throttle dan suara khas V-Twin dengan Screamin' Eagle High-Flow Air Filter Kit, kalibrasi ECM, dan pengecekan performa.",
-    laborPrice: 2250000,
+      "Tingkatkan respons throttle dan suara khas V-Twin dengan paket Stage 1: high-flow air filter, kalibrasi ECM, dan pengecekan performa.",
+    price: 4100000,
     durationMinutes: 180,
     icon: "gauge",
     isPopular: false,
     sortOrder: 2,
-    parts: [{ partId: "29400051", qty: 1 }],
   },
   {
     id: "brake-service",
@@ -257,38 +178,35 @@ const SERVICES = [
     shortDescription: "Ganti kampas rem, bersihkan kaliper, dan bleeding minyak rem.",
     description:
       "Pemeriksaan sistem pengereman menyeluruh: penggantian kampas rem, pembersihan kaliper, pengecekan cakram, dan bleeding minyak rem.",
-    laborPrice: 650000,
+    price: 1335000,
     durationMinutes: 90,
     icon: "disc",
     isPopular: false,
     sortOrder: 3,
-    parts: [{ partId: "41806-06", qty: 1 }],
   },
   {
     id: "tire-replacement",
     name: "Ganti Ban Belakang",
-    shortDescription: "Lepas roda, ganti ban Michelin Scorcher, balancing, dan cek tekanan.",
+    shortDescription: "Lepas roda, ganti ban belakang, balancing, dan cek tekanan.",
     description:
-      "Penggantian ban belakang dengan Michelin Scorcher 11, termasuk pelepasan roda, balancing, dan pengecekan tekanan serta kondisi velg.",
-    laborPrice: 550000,
+      "Penggantian ban belakang, termasuk pelepasan roda, balancing, dan pengecekan tekanan serta kondisi velg.",
+    price: 3400000,
     durationMinutes: 90,
     icon: "circle-dot",
     isPopular: false,
     sortOrder: 4,
-    parts: [{ partId: "43198-18", qty: 1 }],
   },
   {
     id: "diagnostic",
     name: "Diagnosa & Custom Check",
     shortDescription: "Scan ECM, cek suara mesin, dan konsultasi modifikasi.",
     description:
-      "Sesi diagnosa menyeluruh menggunakan alat scan resmi Harley-Davidson. Cocok sebelum touring jauh atau sebelum melakukan modifikasi.",
-    laborPrice: 350000,
+      "Sesi diagnosa menyeluruh menggunakan alat scan resmi. Cocok sebelum touring jauh atau sebelum melakukan modifikasi.",
+    price: 350000,
     durationMinutes: 60,
     icon: "stethoscope",
     isPopular: false,
     sortOrder: 5,
-    parts: [],
   },
 ];
 
@@ -383,13 +301,7 @@ const MOTORCYCLES = [
   },
 ];
 
-type SeedEstimateItem = {
-  kind: "JASA" | "PART";
-  description: string;
-  partNumber?: string;
-  qty: number;
-  unitPrice: number;
-};
+type SeedEstimateItem = { kind: "JASA" | "PART"; description: string; qty: number; unitPrice: number };
 
 type SeedBooking = {
   code: string;
@@ -407,16 +319,13 @@ type SeedBooking = {
   techNote?: string;
   estimateItems?: SeedEstimateItem[];
   estimateStatus?: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
-  waitingPartsAt?: Date;
   completedAt?: Date;
-  partsStatus?: string;
-  leadTimeDays?: number;
-  transferFromDealerId?: string | null;
+  statusReason?: string;
+  cancelledAt?: Date;
   eventNotes?: Record<string, string>;
 };
 
 const serviceMap = new Map(SERVICES.map((s) => [s.id, s]));
-const partMap = new Map(PARTS.map((p) => [p.partNumber, p]));
 
 function eventPath(status: string): string[] {
   switch (status) {
@@ -426,8 +335,6 @@ function eventPath(status: string): string[] {
       return ["CHECKED_IN", "DIAGNOSING"];
     case "WAITING_APPROVAL":
       return ["CHECKED_IN", "DIAGNOSING", "WAITING_APPROVAL"];
-    case "WAITING_PARTS":
-      return ["CHECKED_IN", "DIAGNOSING", "WAITING_PARTS"];
     case "IN_PROGRESS":
       return ["CHECKED_IN", "DIAGNOSING", "IN_PROGRESS"];
     case "QC":
@@ -443,13 +350,9 @@ function eventPath(status: string): string[] {
 
 async function seedBooking(input: SeedBooking) {
   const service = serviceMap.get(input.serviceId)!;
-  const partsTotal = (service.parts ?? []).reduce(
-    (sum, req) => sum + (partMap.get(req.partId)?.price ?? 0) * req.qty,
-    0,
+  const hasWorkOrder = ["CHECKED_IN", "DIAGNOSING", "WAITING_APPROVAL", "IN_PROGRESS", "QC", "READY_FOR_PICKUP", "COMPLETED"].includes(
+    input.status,
   );
-  const estimatedTotal = service.laborPrice + partsTotal;
-  const pending = input.status === "PENDING_STOCK_CHECK";
-  const hasWorkOrder = !["PENDING_STOCK_CHECK", "CONFIRMED"].includes(input.status);
 
   let workOrderCreate:
     | {
@@ -459,7 +362,6 @@ async function seedBooking(input: SeedBooking) {
           technicianNote?: string;
           estimatedTotal: number;
           additionalEstimateStatus: string;
-          waitingPartsAt?: Date;
           completedAt?: Date;
           checkedInAt: Date;
           events: { create: Array<{ status: string; note: string; actor: string; createdAt: Date }> };
@@ -483,11 +385,8 @@ async function seedBooking(input: SeedBooking) {
         dealerId: input.dealerId,
         status: input.status,
         technicianNote: input.techNote,
-        estimatedTotal,
-        additionalEstimateStatus: input.estimateItems?.length
-          ? input.estimateStatus ?? "PENDING"
-          : "NONE",
-        waitingPartsAt: input.waitingPartsAt,
+        estimatedTotal: service.price,
+        additionalEstimateStatus: input.estimateItems?.length ? input.estimateStatus ?? "PENDING" : "NONE",
         completedAt: input.completedAt,
         checkedInAt: events[0]?.createdAt ?? base,
         events: { create: events },
@@ -503,10 +402,8 @@ async function seedBooking(input: SeedBooking) {
     };
   }
 
-  const reservedPartsJson =
-    !pending && service.parts.length > 0
-      ? JSON.stringify(service.parts.map((p) => ({ partId: p.partId, qty: p.qty })))
-      : null;
+  const cancelledAt =
+    input.status === "CANCELLED" ? input.cancelledAt ?? new Date(input.createdAt.getTime() + 2 * 60 * 60 * 1000) : null;
 
   await prisma.booking.create({
     data: {
@@ -519,13 +416,16 @@ async function seedBooking(input: SeedBooking) {
       date: input.date,
       timeSlot: input.timeSlot,
       status: input.status,
+      statusReason: input.statusReason ?? null,
       notes: input.notes,
       mileageAtService: MOTORCYCLES.find((m) => m.id === input.motorcycleId)?.mileage ?? null,
-      estimatedTotal,
-      partsStatus: pending ? input.partsStatus ?? "transfer_needed" : "available",
-      leadTimeDays: pending ? input.leadTimeDays ?? 2 : 0,
-      transferFromDealerId: pending ? input.transferFromDealerId ?? null : null,
-      reservedPartsJson,
+      estimatedTotal: service.price,
+      confirmedAt: ["CONFIRMED", "CHECKED_IN", "DIAGNOSING", "WAITING_APPROVAL", "IN_PROGRESS", "QC", "READY_FOR_PICKUP", "COMPLETED"].includes(
+        input.status,
+      )
+        ? input.eventBase ?? new Date(input.createdAt.getTime() + 30 * 60 * 1000)
+        : null,
+      cancelledAt,
       createdAt: input.createdAt,
       updatedAt: now,
       ...(workOrderCreate ? { workOrder: workOrderCreate } : {}),
@@ -549,10 +449,7 @@ async function main() {
   await prisma.workOrder.deleteMany();
   await prisma.booking.deleteMany();
   await prisma.motorcycle.deleteMany();
-  await prisma.servicePart.deleteMany();
   await prisma.serviceType.deleteMany();
-  await prisma.partStock.deleteMany();
-  await prisma.part.deleteMany();
   await prisma.dealer.deleteMany();
 
   console.log("Seeding akun rider demo...");
@@ -598,45 +495,9 @@ async function main() {
     await prisma.dealer.create({ data: { ...dealer, isOfficial: true } });
   }
 
-  console.log("Seeding part & stok...");
-  for (const part of PARTS) {
-    await prisma.part.create({ data: part });
-  }
-  for (const part of PARTS) {
-    const rows = STOCK[part.partNumber];
-    for (let i = 0; i < DEALERS.length; i++) {
-      const [stockQty, reservedQty, leadTimeDays, transferDays] = rows[i];
-      await prisma.partStock.create({
-        data: {
-          partId: part.partNumber,
-          dealerId: DEALERS[i].id,
-          stockQty,
-          reservedQty,
-          leadTimeDays,
-          transferDays,
-        },
-      });
-    }
-  }
-
   console.log("Seeding paket servis...");
   for (const service of SERVICES) {
-    await prisma.serviceType.create({
-      data: {
-        id: service.id,
-        name: service.name,
-        shortDescription: service.shortDescription,
-        description: service.description,
-        laborPrice: service.laborPrice,
-        durationMinutes: service.durationMinutes,
-        icon: service.icon,
-        isPopular: service.isPopular,
-        sortOrder: service.sortOrder,
-        parts: {
-          create: service.parts.map((p) => ({ partId: p.partId, qty: p.qty })),
-        },
-      },
-    });
+    await prisma.serviceType.create({ data: service });
   }
 
   console.log("Seeding garasi...");
@@ -681,18 +542,10 @@ async function main() {
       estimateStatus: "PENDING",
       estimateItems: [
         { kind: "JASA", description: "Bongkar & ganti kampas rem belakang", qty: 1, unitPrice: 250000 },
-        {
-          kind: "PART",
-          description: "Kampas rem belakang — Genuine",
-          partNumber: "41806-06",
-          qty: 1,
-          unitPrice: 685000,
-        },
+        { kind: "PART", description: "Kampas rem belakang — Genuine", qty: 1, unitPrice: 685000 },
         { kind: "JASA", description: "Bleeding minyak rem", qty: 1, unitPrice: 150000 },
       ],
-      eventNotes: {
-        WAITING_APPROVAL: "Estimasi tambahan dikirim ke rider untuk disetujui.",
-      },
+      eventNotes: { WAITING_APPROVAL: "Estimasi tambahan dikirim ke rider untuk disetujui." },
     },
     {
       ...ARIF,
@@ -702,8 +555,9 @@ async function main() {
       serviceId: "diagnostic",
       date: today,
       timeSlot: "13:00",
-      status: "CONFIRMED",
-      createdAt: daysAgo(1),
+      status: "PENDING",
+      createdAt: hoursAgo(5),
+      statusReason: "Menunggu pengecekan ketersediaan suku cadang oleh service advisor.",
     },
     {
       ...BAYU,
@@ -713,14 +567,10 @@ async function main() {
       serviceId: "general-service",
       date: addDaysKey(today, -3),
       timeSlot: "09:00",
-      status: "WAITING_PARTS",
+      status: "CANCELLED",
+      statusReason: "Suku cadang utama tidak tersedia di dealer dan tidak dapat diadakan dalam waktu dekat.",
       createdAt: daysAgo(5),
-      eventBase: daysAgo(3),
-      waitingPartsAt: daysAgo(2),
-      techNote: "Ditemukan kebocoran seal primary chaincase. Part sedang dikirim dari gudang pusat.",
-      eventNotes: {
-        WAITING_PARTS: "Gasket & seal primary chaincase inden — estimasi tiba 2 hari kerja.",
-      },
+      cancelledAt: daysAgo(4),
       notes: "Minta dicek juga karena ada tetesan oli di bawah motor.",
     },
     {
@@ -735,9 +585,7 @@ async function main() {
       createdAt: daysAgo(3),
       eventBase: hoursAgo(6),
       techNote: "Servis berkala selesai. Tekanan ban sudah disesuaikan untuk touring.",
-      eventNotes: {
-        READY_FOR_PICKUP: "Lulus QC. Motor sudah dicuci dan siap diambil.",
-      },
+      eventNotes: { READY_FOR_PICKUP: "Lulus QC. Motor sudah dicuci dan siap diambil." },
     },
     {
       ...RAKA,
@@ -759,11 +607,9 @@ async function main() {
       serviceId: "stage1",
       date: addDaysKey(today, 4),
       timeSlot: "11:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "PENDING",
+      statusReason: "Menunggu ketersediaan suku cadang Stage 1 Performance di dealer.",
       createdAt: hoursAgo(8),
-      partsStatus: "transfer_needed",
-      leadTimeDays: 2,
-      transferFromDealerId: "anak-elang-jakarta",
       notes: "Ingin suara V-Twin lebih tegas.",
     },
     {
@@ -774,11 +620,9 @@ async function main() {
       serviceId: "stage1",
       date: addDaysKey(today, 1),
       timeSlot: "10:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "PENDING",
+      statusReason: "Suku cadang belum tersedia; menunggu konfirmasi ketersediaan dari dealer.",
       createdAt: hoursAgo(5),
-      partsStatus: "transfer_needed",
-      leadTimeDays: 2,
-      transferFromDealerId: "anak-elang-jakarta",
     },
     {
       ...RAKA,
@@ -793,21 +637,6 @@ async function main() {
       eventBase: daysAgo(180),
       completedAt: new Date(daysAgo(180).getTime() + 3 * 60 * 60 * 1000),
       techNote: "Servis berkala 10.000 km. Semua parameter normal.",
-    },
-    {
-      ...RAKA,
-      code: "HD-0010",
-      motorcycleId: "moto-raka-street-glide",
-      dealerId: "sarana-bali",
-      serviceId: "general-service",
-      date: addDaysKey(today, -360),
-      timeSlot: "09:00",
-      status: "COMPLETED",
-      createdAt: daysAgo(365),
-      eventBase: daysAgo(360),
-      completedAt: new Date(daysAgo(360).getTime() + 3 * 60 * 60 * 1000),
-      techNote: "Servis berkala saat touring Bali. Motor dalam kondisi prima.",
-      notes: "Servis sambil liburan di Bali.",
     },
     {
       ...RAKA,
@@ -894,11 +723,9 @@ async function main() {
       serviceId: "tire-replacement",
       date: addDaysKey(today, 2),
       timeSlot: "09:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "PENDING",
+      statusReason: "Ban belakang ukuran yang diminta sedang tidak tersedia.",
       createdAt: hoursAgo(6),
-      partsStatus: "transfer_needed",
-      leadTimeDays: 1,
-      transferFromDealerId: "sarana-bali",
     },
     {
       ...SINTA,
@@ -948,11 +775,9 @@ async function main() {
       serviceId: "brake-service",
       date: addDaysKey(today, 3),
       timeSlot: "10:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "PENDING",
+      statusReason: "Kampas rem yang sesuai belum tersedia di dealer.",
       createdAt: hoursAgo(10),
-      partsStatus: "transfer_needed",
-      leadTimeDays: 2,
-      transferFromDealerId: "indomobil-jakarta",
     },
     {
       ...FAJAR,
@@ -998,11 +823,10 @@ async function main() {
       serviceId: "stage1",
       date: addDaysKey(today, 3),
       timeSlot: "10:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "CANCELLED",
+      statusReason: "Paket Stage 1 tidak dapat diadakan di dealer ini untuk sementara waktu.",
       createdAt: hoursAgo(7),
-      partsStatus: "backorder",
-      leadTimeDays: 21,
-      transferFromDealerId: null,
+      cancelledAt: hoursAgo(3),
     },
 
     // ---------- PLAZA SURABAYA ----------
@@ -1014,12 +838,10 @@ async function main() {
       serviceId: "general-service",
       date: today,
       timeSlot: "09:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "PENDING",
+      statusReason: "Oli yang diminta sedang kosong; menunggu ketersediaan dari pemasok.",
       createdAt: daysAgo(1),
-      partsStatus: "transfer_needed",
-      leadTimeDays: 3,
-      transferFromDealerId: "indomobil-jakarta",
-      notes: "Minta pakai oli SYN3.",
+      notes: "Minta pakai oli full synthetic.",
     },
     {
       ...FAJAR,
@@ -1064,11 +886,10 @@ async function main() {
       serviceId: "stage1",
       date: addDaysKey(today, 5),
       timeSlot: "10:00",
-      status: "PENDING_STOCK_CHECK",
+      status: "CANCELLED",
+      statusReason: "Suku cadang Stage 1 tidak tersedia dan waktu tunggu tidak dapat dipastikan.",
       createdAt: hoursAgo(4),
-      partsStatus: "backorder",
-      leadTimeDays: 21,
-      transferFromDealerId: null,
+      cancelledAt: hoursAgo(1),
     },
   ];
 
@@ -1076,7 +897,7 @@ async function main() {
     await seedBooking(seed);
   }
 
-  console.log(`Selesai: ${DEALERS.length} dealer, ${PARTS.length} part, ${SERVICES.length} layanan, ${MOTORCYCLES.length} motor, ${seeds.length} booking.`);
+  console.log(`Selesai: ${DEALERS.length} dealer, ${SERVICES.length} layanan, ${MOTORCYCLES.length} motor, ${seeds.length} booking.`);
 }
 
 main()

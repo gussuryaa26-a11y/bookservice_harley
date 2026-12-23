@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
-  Boxes,
   CalendarDays,
   ChevronRight,
   ClipboardList,
@@ -13,34 +12,23 @@ import {
   Gauge,
   Inbox,
   MapPin,
-  PackageSearch,
   Phone,
   RefreshCw,
   ShieldCheck,
-  TriangleAlert,
   Wrench,
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
-import { agingDays, pendingEstimateTotal, stockNote } from "@/components/admin-queue";
+import { pendingEstimateTotal } from "@/components/admin-queue";
 import { useSession, useToast } from "@/components/providers";
-import {
-  formatDateLong,
-  formatDateShort,
-  formatRupiah,
-  SHOP_INFO,
-  STATUS_LABELS,
-  STATUS_ORDER,
-} from "@/lib/constants";
+import { formatDateLong, formatDateShort, formatRupiah, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
 import type { AdminDashboardData } from "@/lib/types";
 
 const PRIORITY: Record<string, number> = {
-  WAITING_APPROVAL: 0,
-  PENDING_STOCK_CHECK: 1,
+  PENDING: 0,
+  WAITING_APPROVAL: 1,
   READY_FOR_PICKUP: 2,
-  WAITING_PARTS: 3,
 };
-
 const ACTION_STATUSES = Object.keys(PRIORITY);
 
 function DashboardSkeleton() {
@@ -72,10 +60,7 @@ function AdminOverview() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const headers = useMemo(
-    () => ({
-      "x-admin-pin": SHOP_INFO.adminPinDemo,
-      "x-dealer-id": dealerId ?? "",
-    }),
+    () => ({ "x-admin-pin": SHOP_INFO.adminPinDemo, "x-dealer-id": dealerId ?? "" }),
     [dealerId],
   );
 
@@ -87,10 +72,7 @@ function AdminOverview() {
       setError("");
       setAuthError(false);
       try {
-        const res = await fetch(`/api/admin/dashboard?dealerId=${encodeURIComponent(dealerId)}`, {
-          headers,
-          cache: "no-store",
-        });
+        const res = await fetch(`/api/admin/dashboard?dealerId=${encodeURIComponent(dealerId)}`, { headers, cache: "no-store" });
         if (res.status === 401 || res.status === 403) {
           setAuthError(true);
           return;
@@ -167,15 +149,11 @@ function AdminOverview() {
 
   const { kpis, dealer, bookings } = data;
   const bayPct = kpis.totalBays > 0 ? Math.round((kpis.usedBaysToday / kpis.totalBays) * 100) : 0;
-  const statusCounts = STATUS_ORDER.map((status) => ({
-    status,
-    count: bookings.filter((b) => b.status === status).length,
-  }));
+  const statusCounts = STATUS_ORDER.map((status) => ({ status, count: bookings.filter((b) => b.status === status).length }));
   const maxCount = Math.max(1, ...statusCounts.map((s) => s.count));
 
   return (
     <div className="border-b border-line bg-base">
-      {/* Page header */}
       <div className="border-b border-line bg-surface">
         <div className="container-hd py-[var(--space-l)]">
           <div className="flex flex-col gap-[var(--space-m)] lg:flex-row lg:items-end lg:justify-between">
@@ -207,7 +185,6 @@ function AdminOverview() {
       </div>
 
       <div className="container-hd py-[var(--space-l)]">
-        {/* KPI */}
         <section aria-labelledby="kpi-heading">
           <h2 id="kpi-heading" className="sr-only">
             Ringkasan KPI dealer
@@ -247,30 +224,24 @@ function AdminOverview() {
             </div>
 
             <div className="card relative overflow-hidden p-[var(--space-m)]">
-              <div className={`absolute inset-x-0 top-0 h-[3px] ${kpis.waitingParts > 0 ? "bg-[color:var(--danger)]" : "bg-accent"}`} aria-hidden="true" />
+              <div className={`absolute inset-x-0 top-0 h-[3px] ${kpis.pendingConfirmation > 0 ? "bg-accent" : "bg-[color:var(--success)]"}`} aria-hidden="true" />
               <div className="flex items-start justify-between gap-[var(--space-s)]">
-                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Unit menunggu part · aging WIP</dt>
-                <PackageSearch size={20} className={`shrink-0 ${kpis.waitingParts > 0 ? "text-[color:var(--danger-text)]" : "text-accent-text"}`} aria-hidden="true" />
+                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Perlu konfirmasi dealer</dt>
+                <Clock size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
               </div>
-              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.waitingParts}</dd>
+              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.pendingConfirmation}</dd>
               <dd className="mt-[var(--space-s)] text-[length:var(--step--1)] text-ink-2">
-                {kpis.waitingParts > 0 ? (
-                  <>
-                    Tertahan paling lama <strong className="font-semibold text-[color:var(--danger-text)]">{kpis.maxAgingDays} hari</strong>. Segera cek pengiriman part.
-                  </>
-                ) : (
-                  "Tidak ada unit yang tertahan menunggu part."
-                )}
+                <strong className="font-semibold text-ink">{kpis.pendingToday}</strong> jadwal hari ini menunggu keputusan: konfirmasi, pending, atau batalkan.
               </dd>
             </div>
 
             <div className="card relative overflow-hidden p-[var(--space-m)]">
               <div className="absolute inset-x-0 top-0 h-[3px] bg-accent" aria-hidden="true" />
               <div className="flex items-start justify-between gap-[var(--space-s)]">
-                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Estimasi menunggu persetujuan</dt>
+                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Menunggu persetujuan rider</dt>
                 <Clock size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
               </div>
-              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.pendingApproval}</dd>
+              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.waitingApproval}</dd>
               <dd className="mt-[var(--space-s)] text-[length:var(--step--1)] text-ink-2">
                 Nilai tertahan <strong className="font-semibold text-ink">{formatRupiah(kpis.pendingApprovalValue)}</strong> · {kpis.readyForPickup} unit siap diambil
               </dd>
@@ -279,7 +250,6 @@ function AdminOverview() {
         </section>
 
         <div className="mt-[var(--space-xl)] grid gap-[var(--space-l)] lg:grid-cols-12">
-          {/* Perlu tindakan */}
           <section className="lg:col-span-8" aria-labelledby="prioritas-heading">
             <div className="flex flex-wrap items-end justify-between gap-[var(--space-s)]">
               <div>
@@ -288,7 +258,7 @@ function AdminOverview() {
                   Perlu tindakan
                 </h2>
                 <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                  {priorityBookings.length} booking memerlukan konfirmasi stok, persetujuan rider, atau penyelesaian.
+                  {priorityBookings.length} booking menunggu konfirmasi dealer, persetujuan rider, atau penyelesaian.
                 </p>
               </div>
               <Link href="/admin/antrean" className="link-arrow">
@@ -303,19 +273,18 @@ function AdminOverview() {
                   <div>
                     <h3 className="font-display text-[length:var(--step-2)] font-bold uppercase">Antrean terkendali</h3>
                     <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">
-                      Tidak ada booking yang menunggu konfirmasi stok, persetujuan rider, atau penyelesaian saat ini.
+                      Tidak ada booking yang menunggu konfirmasi, persetujuan rider, atau penyelesaian saat ini.
                     </p>
                   </div>
                 </div>
                 <Link href="/admin/antrean" className="btn btn-secondary btn-sm shrink-0">
-                  Lihat semua work order
+                  Lihat semua booking
                 </Link>
               </div>
             ) : (
               <ul className="card mt-[var(--space-m)] overflow-hidden">
                 {priorityBookings.slice(0, 7).map((booking, index) => {
                   const extra = pendingEstimateTotal(booking);
-                  const aging = booking.status === "WAITING_PARTS" ? agingDays(booking) : null;
                   return (
                     <li key={booking.id} className={index > 0 ? "border-t border-line" : ""}>
                       <div className="flex flex-col gap-[var(--space-s)] p-[var(--space-m)] transition-colors hover:bg-base sm:flex-row sm:items-center sm:justify-between">
@@ -334,17 +303,15 @@ function AdminOverview() {
                             <p className="mt-1 text-[length:var(--step--1)] text-ink-2">
                               {booking.service.name} · {formatDateShort(booking.date)}
                               {extra > 0 ? ` · tambahan ${formatRupiah(extra)}` : ""}
-                              {booking.status === "PENDING_STOCK_CHECK" ? ` · ${stockNote(booking)}` : ""}
                             </p>
-                            {aging !== null && (
-                              <p className="mt-1 inline-flex items-center gap-1 text-[length:var(--step--2)] font-semibold text-[color:var(--danger-text)]">
-                                <TriangleAlert size={13} aria-hidden="true" /> Aging WIP {aging} hari
-                              </p>
+                            {(booking.status === "PENDING" || booking.status === "CANCELLED") && booking.statusReason && (
+                              <p className="mt-1 line-clamp-2 text-[length:var(--step--2)] leading-snug text-ink-3">{booking.statusReason}</p>
                             )}
                           </div>
                         </div>
                         <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-sm shrink-0 self-start sm:self-auto">
-                          {booking.status === "READY_FOR_PICKUP" ? "Selesaikan" : "Kelola"} <ChevronRight size={14} aria-hidden="true" />
+                          {booking.status === "PENDING" ? "Tindak lanjuti" : booking.status === "READY_FOR_PICKUP" ? "Selesaikan" : "Kelola"}{" "}
+                          <ChevronRight size={14} aria-hidden="true" />
                         </Link>
                       </div>
                     </li>
@@ -354,9 +321,7 @@ function AdminOverview() {
             )}
           </section>
 
-          {/* Sidebar dashboard */}
           <aside className="flex flex-col gap-[var(--space-m)] lg:col-span-4">
-            {/* Distribusi status */}
             <section className="card p-[var(--space-m)]" aria-labelledby="distribusi-heading">
               <h2 id="distribusi-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
                 Distribusi status
@@ -369,7 +334,7 @@ function AdminOverview() {
                     <span className="font-mono text-[length:var(--step--1)] font-semibold text-ink">{count}</span>
                     <div className="col-span-2 h-[5px] w-full bg-surface-2" aria-hidden="true">
                       <div
-                        className={`h-full ${count === 0 ? "" : status === "WAITING_PARTS" ? "bg-[color:var(--danger)]" : status === "COMPLETED" ? "bg-line-strong" : "bg-accent"}`}
+                        className={`h-full ${count === 0 ? "" : status === "CANCELLED" ? "bg-[color:var(--danger)]" : status === "PENDING" ? "bg-accent" : status === "COMPLETED" ? "bg-line-strong" : "bg-accent"}`}
                         style={{ width: `${(count / maxCount) * 100}%` }}
                       />
                     </div>
@@ -378,16 +343,15 @@ function AdminOverview() {
               </ul>
             </section>
 
-            {/* Akses cepat */}
             <section className="card p-[var(--space-m)]" aria-labelledby="akses-heading">
               <h2 id="akses-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
                 Akses cepat
               </h2>
               <ul className="mt-[var(--space-s)] flex flex-col">
                 {[
-                  { href: "/admin/antrean", icon: ClipboardList, title: "Antrean work order", text: `${bookings.length} booking tercatat` },
-                  { href: "/admin/stok", icon: Boxes, title: "Stok suku cadang", text: "Stok bebas & cabang alternatif" },
-                  { href: "/admin/antrean?status=PENDING_STOCK_CHECK", icon: PackageSearch, title: "Menunggu stok", text: `${bookings.filter((b) => b.status === "PENDING_STOCK_CHECK").length} booking perlu konfirmasi` },
+                  { href: "/admin/antrean", icon: ClipboardList, title: "Antrean booking", text: `${bookings.length} booking tercatat` },
+                  { href: "/admin/antrean?status=PENDING", icon: Clock, title: "Menunggu konfirmasi", text: `${kpis.pendingConfirmation} booking perlu keputusan dealer` },
+                  { href: "/admin/antrean?status=WAITING_APPROVAL", icon: Wrench, title: "Menunggu persetujuan", text: `${kpis.waitingApproval} booking menunggu rider` },
                   { href: `/dealer?dealer=${dealer.id}`, icon: MapPin, title: "Peta dealer", text: "Lihat profil & sisa bay" },
                 ].map((item, index) => {
                   const Icon = item.icon;
@@ -409,7 +373,6 @@ function AdminOverview() {
               </ul>
             </section>
 
-            {/* Info dealer */}
             <section className="card p-[var(--space-m)]" aria-labelledby="info-dealer-heading">
               <h2 id="info-dealer-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
                 Informasi dealer
@@ -447,8 +410,8 @@ function AdminOverview() {
 
         <p className="mt-[var(--space-xl)] flex items-start gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
           <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          Portal admin prototipe: akses per dealer menggunakan PIN demo {SHOP_INFO.adminPinDemo}. Semua perubahan status tercatat di
-          linimasa work order dan langsung terlihat oleh rider.
+          Portal admin prototipe: akses per dealer menggunakan PIN demo {SHOP_INFO.adminPinDemo}. Booking baru berstatus Pending sampai
+          admin memilih konfirmasi, tetap pending, atau batalkan.
         </p>
       </div>
     </div>

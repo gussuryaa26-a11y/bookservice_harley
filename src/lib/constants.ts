@@ -1,40 +1,47 @@
 // Konstanta domain yang aman dipakai di client maupun server.
 
 export const STATUS_ORDER = [
-  "PENDING_STOCK_CHECK",
+  "PENDING",
   "CONFIRMED",
   "CHECKED_IN",
   "DIAGNOSING",
   "WAITING_APPROVAL",
-  "WAITING_PARTS",
   "IN_PROGRESS",
   "QC",
   "READY_FOR_PICKUP",
   "COMPLETED",
+  "CANCELLED",
 ] as const;
 
 export type BookingStatus = (typeof STATUS_ORDER)[number];
 
-/** Status yang menempati bay servis (BR-05): aktif di luar READY_FOR_PICKUP & COMPLETED. */
+/** Status yang menempati bay servis: aktif setelah dikonfirmasi, di luar READY_FOR_PICKUP, COMPLETED, CANCELLED. */
 export const ACTIVE_BAY_STATUSES: string[] = [
   "CONFIRMED",
   "CHECKED_IN",
   "DIAGNOSING",
   "WAITING_APPROVAL",
-  "WAITING_PARTS",
   "IN_PROGRESS",
   "QC",
 ];
 
-export const ACTIVE_RIDER_STATUSES: string[] = STATUS_ORDER.filter((s) => s !== "COMPLETED");
+/** Status akhir: booking tidak lagi aktif. */
+export const TERMINAL_STATUSES: string[] = ["COMPLETED", "CANCELLED"];
+
+/** Semua status yang masih berjalan (termasuk PENDING). */
+export const ACTIVE_RIDER_STATUSES: string[] = STATUS_ORDER.filter((s) => !TERMINAL_STATUSES.includes(s));
+
+export function isBookingActive(status: string): boolean {
+  return !TERMINAL_STATUSES.includes(status);
+}
 
 export const STATUS_LABELS: Record<string, string> = {
-  PENDING_STOCK_CHECK: "Menunggu stok",
+  PENDING: "Menunggu konfirmasi",
   CONFIRMED: "Terkonfirmasi",
+  CANCELLED: "Dibatalkan",
   CHECKED_IN: "Check-in",
   DIAGNOSING: "Diagnosa",
   WAITING_APPROVAL: "Menunggu persetujuan",
-  WAITING_PARTS: "Menunggu part",
   IN_PROGRESS: "Dikerjakan",
   QC: "Quality check",
   READY_FOR_PICKUP: "Siap diambil",
@@ -42,26 +49,26 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const STATUS_HINTS: Record<string, string> = {
-  PENDING_STOCK_CHECK: "Jadwal ditahan sementara sampai stok part tersedia atau transfer dikonfirmasi.",
-  CONFIRMED: "Slot dan part sudah diamankan. Datang sesuai jadwal.",
+  PENDING: "Booking menunggu keputusan Admin Dealer (konfirmasi, pending, atau pembatalan).",
+  CONFIRMED: "Slot sudah dikonfirmasi dealer. Datang sesuai jadwal.",
+  CANCELLED: "Booking dibatalkan. Lihat alasan pembatalan dari dealer.",
   CHECKED_IN: "Motor sudah diterima di bengkel.",
   DIAGNOSING: "Teknisi sedang memeriksa kondisi motor.",
   WAITING_APPROVAL: "Ada estimasi biaya tambahan yang menunggu keputusan Anda.",
-  WAITING_PARTS: "Pengerjaan dijeda karena part utama sedang dalam pengiriman.",
   IN_PROGRESS: "Teknisi sedang mengerjakan servis.",
   QC: "Motor sedang melewati pemeriksaan akhir.",
   READY_FOR_PICKUP: "Motor siap diambil di dealer.",
-  COMPLETED: "Servis selesai dan tercatat di riwayat VIN.",
+  COMPLETED: "Servis selesai.",
 };
 
-/** Transisi status yang diizinkan untuk Admin Dealer (BR-09). */
+/** Transisi status work order yang diizinkan untuk Admin Dealer. */
 export const ADMIN_NEXT_STATUSES: Record<string, string[]> = {
-  PENDING_STOCK_CHECK: ["CONFIRMED"],
+  PENDING: [],
   CONFIRMED: ["CHECKED_IN"],
+  CANCELLED: [],
   CHECKED_IN: ["DIAGNOSING"],
-  DIAGNOSING: ["IN_PROGRESS", "WAITING_PARTS", "WAITING_APPROVAL"],
+  DIAGNOSING: ["IN_PROGRESS", "WAITING_APPROVAL"],
   WAITING_APPROVAL: [],
-  WAITING_PARTS: ["IN_PROGRESS"],
   IN_PROGRESS: ["QC"],
   QC: ["READY_FOR_PICKUP"],
   READY_FOR_PICKUP: ["COMPLETED"],
@@ -69,12 +76,10 @@ export const ADMIN_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 export const STATUS_ACTION_LABELS: Record<string, string> = {
-  PENDING_STOCK_CHECK: "Cek ulang stok",
-  CONFIRMED: "Konfirmasi & reservasi stok",
+  CONFIRMED: "Konfirmasi booking",
   CHECKED_IN: "Check-in motor",
   DIAGNOSING: "Mulai diagnosa",
   WAITING_APPROVAL: "Kirim estimasi ke rider",
-  WAITING_PARTS: "Tandai menunggu part",
   IN_PROGRESS: "Mulai kerjakan",
   QC: "Selesai dikerjakan",
   READY_FOR_PICKUP: "Lulus QC — siap diambil",
@@ -87,13 +92,6 @@ export const SHOP_INFO = {
   name: "H-D Service Hub",
   country: "Indonesia",
   adminPinDemo: "1234",
-  tagline: "Booking servis, stok part, dan work order dalam satu jalur.",
-};
-
-export const PART_STATUS_LABELS: Record<string, string> = {
-  available: "Tersedia di dealer ini",
-  transfer_needed: "Perlu transfer antar-cabang",
-  backorder: "Inden dari pabrik",
 };
 
 export const VIN_CATALOG: Record<string, { model: string; year: number }> = {
@@ -225,21 +223,8 @@ export function formatDateTime(value: Date | string, withTime = true): string {
     month: "short",
     year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-    timeZone: "Asia/Jakarta",
+    timeZone: JAKARTA_TZ,
   }).format(date);
-}
-
-export function formatTimeAgo(value: Date | string): string {
-  const date = typeof value === "string" ? new Date(value) : value;
-  const diffMs = Date.now() - date.getTime();
-  const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return "baru saja";
-  if (minutes < 60) return `${minutes} menit lalu`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} jam lalu`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} hari lalu`;
-  return formatDateTime(date, false);
 }
 
 // ---------- Jam operasional ----------
@@ -328,22 +313,20 @@ export function decodeVinPrefix(vin: string): { model: string; year: number } | 
 
 export function statusBadgeClass(status: string): string {
   switch (status) {
-    case "PENDING_STOCK_CHECK":
+    case "PENDING":
+    case "WAITING_APPROVAL":
       return "badge badge-amber";
     case "CONFIRMED":
     case "CHECKED_IN":
+    case "QC":
       return "badge badge-blue";
     case "DIAGNOSING":
     case "IN_PROGRESS":
       return "badge badge-orange";
-    case "WAITING_APPROVAL":
-      return "badge badge-amber";
-    case "WAITING_PARTS":
-      return "badge badge-red";
-    case "QC":
-      return "badge badge-blue";
     case "READY_FOR_PICKUP":
       return "badge badge-green";
+    case "CANCELLED":
+      return "badge badge-red";
     case "COMPLETED":
       return "badge badge-neutral";
     default:

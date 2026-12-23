@@ -4,7 +4,7 @@ import { RiderBookingsClient } from "./bookings-client";
 
 export const metadata: Metadata = {
   title: "Booking Saya",
-  description: "Pantau booking servis aktif dan riwayat servis Harley-Davidson Anda.",
+  description: "Pantau status booking servis aktif, booking selesai, dan pembatalan dari dealer.",
 };
 
 export default function RiderBookingsPage() {
