@@ -1,14 +1,16 @@
 // H-D Service Hub Indonesia — skema data (sistem booking servis online)
-// Lokal: SQLite (prisma/dev.db). Untuk Supabase/PostgreSQL, ubah provider menjadi "postgresql"
-// dan gunakan DATABASE_URL dari Supabase (lihat README).
+// Database: Supabase PostgreSQL.
+// DATABASE_URL = transaction pooler (port 6543) untuk runtime Vercel.
+// DIRECT_URL   = direct/session pooler (port 5432) untuk prisma db push / migrasi.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Dealer {

@@ -125,12 +125,13 @@ npm run dev
 
 `.env`:
 ```env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://postgres.[project-ref]:[password]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1&sslmode=require"
+DIRECT_URL="postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgres?sslmode=require"
 ADMIN_PIN="1234"
 SESSION_SECRET="ganti-dengan-string-acak-panjang"
 ```
 
-Database lokal memakai **SQLite via Prisma**; skema siap dipindah ke **Supabase PostgreSQL**.
+Database memakai **Supabase PostgreSQL** melalui Prisma (`DATABASE_URL` transaction pooler port 6543 untuk runtime, `DIRECT_URL` direct/session port 5432 untuk `prisma db push`/migrasi). Jangan jalankan `npm run db:seed` di database produksi yang sudah berisi data karena seed melakukan reset total.
 
 ---
 
@@ -170,10 +171,10 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 
 ## 8. Deploy ke Vercel + Supabase
 
-1. Buat proyek Supabase; siapkan connection string (transaction pooler port 6543 untuk runtime Vercel; session/direct URL untuk `prisma db push`).
-2. Ubah `datasource db` di `prisma/schema.prisma` menjadi `provider = "postgresql"`.
-3. Set env Vercel: `DATABASE_URL`, `ADMIN_PIN`, `SESSION_SECRET`.
-4. Dengan `DATABASE_URL` session/direct: `npx prisma generate && npx prisma db push`, opsional `npm run db:seed`.
+1. Buat proyek Supabase; ambil connection string transaction pooler (port 6543) dan direct/session pooler (port 5432).
+2. `prisma/schema.prisma` sudah memakai `provider = "postgresql"` dengan `url = env("DATABASE_URL")` dan `directUrl = env("DIRECT_URL")`.
+3. Isi `.env` lokal dengan `DATABASE_URL`, `DIRECT_URL`, `ADMIN_PIN`, `SESSION_SECRET`; lalu jalankan `npx prisma generate && npx prisma db push`. Untuk data demo di database kosong: `npm run db:seed`.
+4. Set env Vercel (Production/Preview/Development): `DATABASE_URL`, `DIRECT_URL`, `ADMIN_PIN`, `SESSION_SECRET`.
 5. Deploy — build command `prisma generate && next build`.
 
 ---
