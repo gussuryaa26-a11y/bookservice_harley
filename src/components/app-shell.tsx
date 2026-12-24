@@ -18,7 +18,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useSession } from "@/components/providers";
+import { useSession, useTheme } from "@/components/providers";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getTimeZoneLabel, JAKARTA_TZ, timeZoneForProvince } from "@/lib/constants";
 import { findHomeArea } from "@/lib/home-areas";
@@ -70,20 +70,6 @@ function isItemActive(pathname: string, item: NavItem): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-function getPageMeta(pathname: string, nav: NavGroup[]): { title: string; section: string } {
-  if (pathname.startsWith("/admin/order/")) return { title: "Detail Booking", section: "Antrean Booking" };
-  if (pathname.startsWith("/garasi/")) return { title: "Kartu Motor", section: "Garasi VIN" };
-  if (/^\/rider\/booking\/[^/]+$/.test(pathname)) return { title: "Detail Booking", section: "Booking Saya" };
-  for (const group of nav) {
-    for (const item of group.items) {
-      if (isItemActive(pathname, item)) {
-        return { title: item.label, section: group.label };
-      }
-    }
-  }
-  return { title: "Workspace", section: "Sistem" };
-}
-
 function formatClock(date: Date, timeZone: string): string {
   const datePart = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
@@ -116,6 +102,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { hydrated, role: sessionRole, riderName, dealerName, dealerId, dealerTimezone, homeAreaId, logout } = useSession();
+  const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const [clock, setClock] = useState<string>("");
 
@@ -165,7 +152,6 @@ export function AppShell({
 
   const isAdmin = effectiveRole === "admin";
   const nav = isAdmin ? ADMIN_NAV : RIDER_NAV;
-  const meta = getPageMeta(pathname, nav);
   const workspaceTitle = isAdmin ? "Admin Dealer" : "Rider";
   const identity = isAdmin ? dealerName || "Admin Dealer" : riderName || "Rider";
   const identitySub = isAdmin ? dealerId || "—" : "Pemilik motor";
@@ -302,17 +288,17 @@ export function AppShell({
             >
               <Menu size={20} aria-hidden="true" />
             </button>
-            <nav aria-label="Breadcrumb" className="min-w-0">
-              <ol className="flex min-w-0 items-center gap-1.5 text-[length:var(--step--1)]">
-                <li className="hidden shrink-0 text-ink-3 sm:block">{meta.section}</li>
-                <li className="hidden shrink-0 text-ink-3 sm:block" aria-hidden="true">
-                  /
-                </li>
-                <li className="truncate font-semibold text-ink" aria-current="page">
-                  {meta.title}
-                </li>
-              </ol>
-            </nav>
+            <Link
+              href={isAdmin ? "/admin" : "/rider"}
+              className="flex min-w-0 items-center"
+              aria-label="Harley-Davidson Service Hub — buka dashboard"
+            >
+              <img
+                src={theme === "light" ? "/images/hd-logo-light.svg" : "/images/hd-logo.svg"}
+                alt="Harley-Davidson Logo"
+                className="h-9 w-auto sm:h-10"
+              />
+            </Link>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
