@@ -30,6 +30,7 @@ import {
 } from "@/lib/constants";
 import { useFormDraft } from "@/lib/use-form-draft";
 import type { MotorcycleSummary } from "@/lib/types";
+import { StnkScanner } from "./stnk-scanner";
 
 interface FormState {
   vin: string;
@@ -309,6 +310,26 @@ function GarageContent() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.vin, editingId, originalVin]);
+
+  const handleStnkExtract = (data: { vin: string | null; plateNumber: string | null }) => {
+    if (data.vin) updateField("vin", data.vin);
+    if (data.plateNumber) updateField("plateNumber", normalizePlate(data.plateNumber));
+    setLookupError("");
+    setFormErrors((prev) => {
+      if (!prev.vin && !prev.plateNumber) return prev;
+      const next = { ...prev };
+      delete next.vin;
+      delete next.plateNumber;
+      return next;
+    });
+    if (data.vin) {
+      const decoded = decodeVinPrefix(data.vin);
+      if (decoded) {
+        updateField("model", decoded.model);
+        updateField("year", String(decoded.year));
+      }
+    }
+  };
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
@@ -598,6 +619,7 @@ function GarageContent() {
             )}
 
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[var(--space-m)] p-[var(--space-m)]">
+              <StnkScanner onExtract={handleStnkExtract} disabled={saving} />
               <div className="field">
                 <label htmlFor="vin">Nomor rangka (VIN)</label>
                 <input

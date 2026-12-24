@@ -91,6 +91,9 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   await page.locator("#app-sidebar").getByRole("link", { name: "Garasi VIN", exact: true }).click();
   await page.waitForURL("**/garasi");
   await page.getByRole("heading", { name: /garasi anda/i }).waitFor();
+  await page.getByRole("heading", { name: /scan \/ foto stnk/i }).waitFor();
+  const stnkInput = page.locator("#stnk-photo");
+  if ((await stnkInput.getAttribute("accept")) !== "image/*") throw new Error("Input foto STNK harus menerima gambar");
   await page.fill("#vin", "1HD1GXM16NB677889");
   await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
   const isReadOnly = await page.locator("#model").evaluate((el) => el.readOnly === true);

@@ -51,6 +51,7 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 ### Dashboard Rider
 - **Ringkasan** (`/rider`) — jumlah motor, booking aktif, menunggu konfirmasi, sedang dikerjakan; daftar booking berjalan; snapshot garasi.
 - **Garasi VIN** (`/garasi`) — tambah/edit/hapus motor, validasi VIN 17 karakter & keunikan VIN/plat, ATP/IU, auto-lookup VIN tanpa riwayat. **Model motor teridentifikasi otomatis dari VIN** (field model read-only, tidak dapat diisi manual; VIN di luar katalog ditolak dengan pesan jelas). Server juga selalu menurunkan model dari VIN sehingga tidak dapat dimanipulasi lewat API.
+- **Scan / foto STNK (OCR)** — di formulir tambah/edit motor, pengguna dapat memilih atau mengambil foto STNK (JPG/PNG/WEBP, maks. 10 MB). OCR berjalan **di browser** dengan `tesseract.js` (foto tidak diunggah ke server): gambar diperbesar, di-grayscale, dan kontras ditingkatkan, lalu teks dibaca untuk mengekstrak **nomor rangka (VIN 17 karakter)** dan **nomor polisi** format Indonesia. Hasil langsung mengisi kolom VIN & plat (model/tahun ikut teridentifikasi dari VIN), dengan pratinjau foto, progres scan, dan fallback input manual bila OCR gagal. Model bahasa OCR (`eng`) diunduh dari CDN saat pemindaian pertama sehingga pemindaian pertama memerlukan koneksi internet.
 - **Booking Servis** (`/booking`) — wizard 3 langkah:
   1. Pilih motor & dealer di **peta interaktif** (atau daftar di bawah peta). Peta otomatis zoom ke kota tempat tinggal rider; rekomendasi **per pulau** (hanya dealer satu pulau, maks. 3 terdekat ditandai ★); dealer luar pulau tampil di bawah pemisah “Di luar Pulau … · bukan rekomendasi”.
   2. Pilih paket servis (harga paket tetap), tanggal, dan gelombang jam mulai (09:00/11:00/13:00/15:00/17:00 sesuai jam buka dealer; maks. 4 slot per gelombang).
@@ -181,7 +182,7 @@ prisma/            schema.prisma (Dealer, Rider, ServiceType, Motorcycle, Bookin
 scripts/           smoke-test.mjs (13 skenario) · ui-check.mjs (11 alur + screenshot)
 src/app/           masuk, rider, garasi, booking, dealer, admin, admin/antrean, admin/order/[id], api/*
 src/components/    app-shell, admin-queue, booking-card, providers, role-gate, status-badge, theme-toggle
-src/lib/           auth, password, availability (gelombang & kuota slot + cutoff WIB), bookings, constants, home-areas, geo, http, prisma, types, use-form-draft
+src/lib/           auth, password, availability (gelombang & kuota slot + cutoff WIB), bookings, constants, home-areas, geo, http, prisma, stnk-ocr, types, use-form-draft
 ```
 
 Riwayat Git:
@@ -193,3 +194,4 @@ Riwayat Git:
 - Admin memakai PIN demo; belum ada rate limiting login atau manajemen sesi terpusat.
 - Tidak ada payment gateway; pembayaran di dealer.
 - Katalog VIN, harga paket, dan data demo bersifat simulasi. Foto/wordmark berasal dari situs resmi Harley-Davidson untuk keperluan prototipe; proyek ini bukan situs resmi Harley-Davidson Motor Company.
+- Akurasi OCR STNK bergantung pada kualitas foto; hasil selalu dapat dikoreksi manual dan tidak disimpan/diunggah ke server. Pemindaian pertama membutuhkan internet untuk mengunduh model bahasa OCR.
