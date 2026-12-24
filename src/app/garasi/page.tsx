@@ -52,6 +52,19 @@ const EMPTY_FORM: FormState = {
   sourceType: "ATP",
 };
 
+const MOTORCYCLE_IMAGE_RULES: Array<{ pattern: RegExp; src: string }> = [
+  { pattern: /road\s*glide/i, src: "/images/road-glide.png" },
+  { pattern: /street\s*glide/i, src: "/images/street-glide.png" },
+  { pattern: /pan\s*america/i, src: "/images/pan-america.png" },
+  { pattern: /sportster/i, src: "/images/sportster-s.png" },
+  { pattern: /fat\s*boy/i, src: "/images/fat-boy.png" },
+];
+
+/** Pilih foto motor yang sesuai nama model; null bila aset belum tersedia (pakai placeholder). */
+function getMotorcycleImage(model: string): string | null {
+  return MOTORCYCLE_IMAGE_RULES.find((rule) => rule.pattern.test(model))?.src ?? null;
+}
+
 interface GarageDraft {
   editingId: string | null;
   form: FormState;
@@ -524,11 +537,29 @@ function GarageContent() {
                     )}
                   </div>
 
-                  <div className="mt-[var(--space-s)] flex items-start gap-[var(--space-s)]">
-                    <span className="hidden h-12 w-12 shrink-0 items-center justify-center border border-line bg-base text-accent-text sm:inline-flex" aria-hidden="true">
-                      <Bike size={23} />
-                    </span>
-                    <div className="min-w-0">
+                  <div className="mt-[var(--space-s)] flex flex-col gap-[var(--space-s)] sm:flex-row sm:items-start">
+                    {(() => {
+                      const imageSrc = getMotorcycleImage(moto.model);
+                      return (
+                        <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden border border-line bg-[#f6f4ef] sm:w-[190px]">
+                          {imageSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={imageSrc}
+                              alt={`${moto.model} ${moto.year}`}
+                              loading="lazy"
+                              className="h-full w-full object-contain p-2"
+                            />
+                          ) : (
+                            <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-3" aria-label={`${moto.model} ${moto.year}`}>
+                              <Bike size={32} aria-hidden="true" />
+                              <span className="font-mono text-[10px] uppercase tracking-[0.08em]">Foto belum tersedia</span>
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    <div className="min-w-0 flex-1">
                       <h3 className="font-display text-[length:var(--step-3)] font-extrabold uppercase leading-none">
                         {moto.model} <span className="font-semibold text-ink-3">{moto.year}</span>
                       </h3>
