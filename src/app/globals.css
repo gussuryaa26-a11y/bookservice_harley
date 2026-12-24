@@ -1107,7 +1107,7 @@ svg {
 }
 
 .login-transition-overlay[data-theme="light"] .lt-logo-img {
-  filter: drop-shadow(0 3px 12px var(--lt-logo-glow));
+  filter: drop-shadow(0 3px 10px var(--lt-logo-glow));
 }
 
 .lt-logo-fallback {

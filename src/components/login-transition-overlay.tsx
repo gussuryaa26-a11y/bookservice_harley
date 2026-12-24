@@ -104,7 +104,7 @@ export function LoginTransitionOverlay({ onComplete, durationMs = 2200 }: LoginT
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src="/images/hd-logo.svg"
+              src={theme === "light" ? "/images/hd-logo-light.svg" : "/images/hd-logo.svg"}
               alt="Harley-Davidson Logo"
               className="lt-logo-img relative h-auto w-[clamp(120px,28vw,190px)]"
               onError={() => setLogoError(true)}
