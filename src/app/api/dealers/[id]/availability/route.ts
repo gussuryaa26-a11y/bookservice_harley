@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getDealerAvailability } from "@/lib/availability";
-import { isValidDateKey, todayJakartaKey } from "@/lib/constants";
+import { isValidDateKey, todayKeyInZone } from "@/lib/constants";
 import { jsonError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const { searchParams } = new URL(request.url);
   const dateParam = searchParams.get("date") || "";
-  const date = isValidDateKey(dateParam) ? dateParam : todayJakartaKey();
   const serviceId = (searchParams.get("serviceId") || "").trim() || undefined;
 
   const dealer = await prisma.dealer.findUnique({ where: { id } });
@@ -19,6 +18,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return jsonError("Dealer resmi tidak ditemukan.", 404);
   }
 
+  const timezone = dealer.timezone || "Asia/Jakarta";
+  const date = isValidDateKey(dateParam) ? dateParam : todayKeyInZone(timezone);
   const availability = await getDealerAvailability(prisma, id, date, serviceId);
   return NextResponse.json(
     { dealerId: id, dealerName: dealer.name, ...availability },

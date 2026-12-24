@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, jsonError, readJson, requireAdmin } from "@/lib/http";
 import { getDealerAvailability } from "@/lib/availability";
-import { ACTIVE_RIDER_STATUSES, isValidDateKey, nowInJakarta, timeToMinutes, todayJakartaKey } from "@/lib/constants";
+import { ACTIVE_RIDER_STATUSES, isValidDateKey, nowInZone, timeToMinutes, todayKeyInZone } from "@/lib/constants";
 import { BOOKING_INCLUDE, getBookingDetail, nextBookingCode } from "@/lib/bookings";
 import { getRiderSession } from "@/lib/auth";
 
@@ -92,13 +92,14 @@ export async function POST(request: Request) {
       const service = await tx.serviceType.findUnique({ where: { id: serviceId } });
       if (!service) throw new ApiError("Paket servis tidak ditemukan.", 404, { field: "serviceId" });
 
-      const today = todayJakartaKey();
+      const dealerTimezone = dealer.timezone || "Asia/Jakarta";
+      const today = todayKeyInZone(dealerTimezone);
       if (date < today) {
         throw new ApiError("Tanggal servis tidak boleh sebelum hari ini.", 422, { field: "date" });
       }
-      if (date === today && timeToMinutes(timeSlot) <= nowInJakarta().minutes) {
+      if (date === today && timeToMinutes(timeSlot) <= nowInZone(dealerTimezone).minutes) {
         throw new ApiError(
-          `Gelombang pukul ${timeSlot} sudah lewat untuk hari ini. Pilih gelombang atau tanggal lain.`,
+          `Gelombang pukul ${timeSlot} sudah lewat untuk hari ini (${dealerTimezone === "Asia/Makassar" ? "WITA" : dealerTimezone === "Asia/Jayapura" ? "WIT" : "WIB"}). Pilih gelombang atau tanggal lain.`,
           409,
           { field: "timeSlot" },
         );

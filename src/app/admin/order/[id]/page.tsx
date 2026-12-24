@@ -21,7 +21,7 @@ import {
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession, useToast } from "@/components/providers";
-import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, SHOP_INFO, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, getTimeZoneLabel, SHOP_INFO, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import { useFormDraft } from "@/lib/use-form-draft";
 import type { BookingApiItem } from "@/lib/types";
 
@@ -245,10 +245,11 @@ function OrderContent() {
   const isCompleted = current === "COMPLETED";
   const isCancelled = current === "CANCELLED";
   const canCancel = isPending || isConfirmed;
-  const confirmedAt = booking.confirmedAt ? formatDateTime(booking.confirmedAt) : null;
-  const startedAt = booking.startedAt ? formatDateTime(booking.startedAt) : null;
-  const completedAt = booking.completedAt ? formatDateTime(booking.completedAt) : null;
-  const cancelledAt = booking.cancelledAt ? formatDateTime(booking.cancelledAt) : null;
+  const zoneLabel = getTimeZoneLabel(booking.dealer.timezone);
+  const confirmedAt = booking.confirmedAt ? formatDateTime(booking.confirmedAt, true, booking.dealer.timezone) : null;
+  const startedAt = booking.startedAt ? formatDateTime(booking.startedAt, true, booking.dealer.timezone) : null;
+  const completedAt = booking.completedAt ? formatDateTime(booking.completedAt, true, booking.dealer.timezone) : null;
+  const cancelledAt = booking.cancelledAt ? formatDateTime(booking.cancelledAt, true, booking.dealer.timezone) : null;
   const heading = isCompleted ? "Servis selesai" : isCancelled ? "Booking dibatalkan" : isInProgress ? "Sedang dikerjakan" : isConfirmed ? "Booking terkonfirmasi" : "Tindak lanjut booking";
 
   return (
@@ -270,7 +271,7 @@ function OrderContent() {
               <h1 className="display-xl mt-[var(--space-s)]">{booking.service.name}</h1>
               <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1 text-[length:var(--step--1)] text-ink-2">
                 <span className="font-semibold text-ink">{booking.riderName}</span>
-                <span>{formatDateLong(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB ({booking.durationMinutes} menit)</span>
+                <span>{formatDateLong(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} {zoneLabel} ({booking.durationMinutes} menit)</span>
                 <span>{booking.motorcycle.model} {booking.motorcycle.year}{booking.motorcycle.plateNumber ? ` · ${booking.motorcycle.plateNumber}` : ""}</span>
               </p>
             </div>

@@ -25,6 +25,7 @@ export async function POST(request: Request) {
       name: dealer.name,
       shortName: dealer.shortName,
       city: dealer.city,
+      timezone: dealer.timezone,
     },
   });
 }

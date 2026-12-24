@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getDealerAvailability } from "@/lib/availability";
 import {
+  getTimeZoneLabel,
   isDealerOpenNow,
   isValidDateKey,
   parseHours,
   summarizeHours,
-  todayJakartaKey,
+  todayKeyInZone,
 } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,8 @@ export async function GET(request: Request) {
   const city = (searchParams.get("city") || "").trim();
   const q = (searchParams.get("q") || "").trim();
   const dateParam = searchParams.get("date") || "";
-  const date = isValidDateKey(dateParam) ? dateParam : todayJakartaKey();
+  const dateProvided = isValidDateKey(dateParam);
+  const date = dateProvided ? dateParam : todayKeyInZone();
   const serviceId = (searchParams.get("serviceId") || "").trim() || undefined;
 
   const allOfficial = await prisma.dealer.findMany({
@@ -44,7 +46,9 @@ export async function GET(request: Request) {
 
   const results = [];
   for (const dealer of dealers) {
-    const availability = await getDealerAvailability(prisma, dealer.id, date, serviceId);
+    const dealerTimezone = dealer.timezone || "Asia/Jakarta";
+    const dealerDate = dateProvided ? date : todayKeyInZone(dealerTimezone);
+    const availability = await getDealerAvailability(prisma, dealer.id, dealerDate, serviceId);
     if (!availability) continue;
     results.push({
       id: dealer.id,
@@ -59,10 +63,12 @@ export async function GET(request: Request) {
       longitude: dealer.longitude,
       isOfficial: dealer.isOfficial,
       slotCapacity: dealer.slotCapacity,
+      timezone: dealerTimezone,
+      zoneLabel: getTimeZoneLabel(dealerTimezone),
       hours: parseHours(dealer.hoursJson),
       hoursSummary: summarizeHours(dealer.hoursJson),
       workshopNote: dealer.workshopNote,
-      openNow: isDealerOpenNow(dealer.hoursJson),
+      openNow: isDealerOpenNow(dealer.hoursJson, dealerTimezone, dealerDate),
       availability: {
         date: availability.date,
         totalSlots: availability.totalSlots,

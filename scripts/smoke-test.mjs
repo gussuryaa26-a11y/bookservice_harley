@@ -153,6 +153,10 @@ async function main() {
     assert(dealers.status === 200 && dealers.json.dealers.length === 6, `jumlah dealer ${dealers.json.dealers?.length}`);
     assert(dealers.json.dealers.every((d) => d.isOfficial === true && typeof d.latitude === "number" && d.hoursSummary), "data dealer tidak lengkap");
     assert(dealers.json.dealers.every((d) => d.slotCapacity === 4), "kuota semua dealer harus diratakan 4 per gelombang");
+    assert(dealers.json.dealers.every((d) => typeof d.timezone === "string" && typeof d.zoneLabel === "string"), "zona waktu dealer tidak lengkap");
+    const baliDealer = dealers.json.dealers.find((d) => d.id === "sarana-bali");
+    assert(baliDealer.timezone === "Asia/Makassar" && baliDealer.zoneLabel === "WITA", `Bali harus WITA, dapat ${baliDealer.timezone}/${baliDealer.zoneLabel}`);
+    assert(dealers.json.dealers.filter((d) => d.id !== "sarana-bali").every((d) => d.timezone === "Asia/Jakarta" && d.zoneLabel === "WIB"), "dealer Jawa harus WIB");
     assert((await api("/api/dealers?island=Bali")).json.dealers.length === 1, "filter pulau gagal");
     const services = (await api("/api/services")).json.services;
     assert(services.length === 5 && services.every((s) => typeof s.price === "number" && !("parts" in s)), "layanan masih memuat part");
@@ -189,8 +193,11 @@ async function main() {
   await test("Admin: PIN, scoping dealer, KPI dashboard 5 status tanpa approval/teknisi", async () => {
     assert((await api("/api/admin/verify", { method: "POST", body: { pin: "0000", dealerId: "indomobil-jakarta" } })).status === 401, "PIN salah harus 401");
     assert((await api("/api/admin/verify", { method: "POST", body: { pin: PIN, dealerId: "indomobil-jakarta" } })).status === 200, "PIN benar gagal");
+    const verifyBali = await api("/api/admin/verify", { method: "POST", body: { pin: PIN, dealerId: "sarana-bali" } });
+    assert(verifyBali.status === 200 && verifyBali.json.dealer.timezone === "Asia/Makassar", "verify admin Bali harus mengembalikan zona WITA");
     const dash = await api("/api/admin/dashboard?dealerId=indomobil-jakarta", { headers: adminHeaders("indomobil-jakarta") });
     assert(dash.status === 200, `dashboard ${dash.status}`);
+    assert(dash.json.dealer.timezone === "Asia/Jakarta" && dash.json.dealer.zoneLabel === "WIB", "zona dashboard admin tidak sesuai");
     for (const key of ["totalBookings", "usedSlotsNow", "slotCapacity", "remainingSlotsNow", "totalSlotsToday", "remainingSlotsToday", "pendingConfirmation", "inProgress", "completed", "cancelled"]) assert(typeof dash.json.kpis[key] === "number", `KPI ${key} hilang`);
     assert("currentWave" in dash.json.kpis, "KPI currentWave hilang");
     for (const old of ["waitingParts", "maxAgingDays", "waitingApproval", "pendingApprovalValue", "readyForPickup", "usedBaysToday", "totalBays", "remainingBaysToday", "peakUsedSlotsToday"]) assert(!(old in dash.json.kpis), `KPI lama ${old} masih ada`);
@@ -336,6 +343,9 @@ async function main() {
     const nowMinutes = nowJakartaMinutes();
     const availToday = await api(`/api/dealers/plaza-surabaya/availability?date=${today}&serviceId=diagnostic`);
     assert(availToday.status === 200, `availability hari ini gagal: ${availToday.status}`);
+    assert(availToday.json.timezone === "Asia/Jakarta" && availToday.json.zoneLabel === "WIB", "availability Plaza harus WIB");
+    const baliToday = await api(`/api/dealers/sarana-bali/availability?date=${today}&serviceId=diagnostic`);
+    assert(baliToday.json.timezone === "Asia/Makassar" && baliToday.json.zoneLabel === "WITA", "availability Bali harus WITA");
     const visibleTimes = availToday.json.slots.map((s) => s.time);
     assert(visibleTimes.every((t) => timeToMinutes(t) > nowMinutes), `masih ada gelombang lewat yang tampil: ${JSON.stringify(visibleTimes)} pada menit ${nowMinutes}`);
 

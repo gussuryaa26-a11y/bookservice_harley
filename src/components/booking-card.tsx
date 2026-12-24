@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MapPin, ReceiptText, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
-import { formatDateShort, formatRupiah, getServiceEndTime, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { formatDateShort, formatRupiah, getServiceEndTime, getTimeZoneLabel, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const PROGRESS_STEPS = ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"];
@@ -30,7 +30,7 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
         <div className="flex items-start gap-[var(--space-2xs)]">
           <CalendarDays size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
           <dt className="sr-only">Jadwal</dt>
-          <dd className="font-medium text-ink">{formatDateShort(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB</dd>
+          <dd className="font-medium text-ink">{formatDateShort(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} {getTimeZoneLabel(booking.dealer.timezone)}</dd>
         </div>
         <div className="flex items-start gap-[var(--space-2xs)]">
           <MapPin size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />

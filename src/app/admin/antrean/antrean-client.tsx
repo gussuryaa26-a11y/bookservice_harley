@@ -159,7 +159,7 @@ function QueueContent() {
       </div>
 
       <div className="container-hd py-[var(--space-l)]">
-        <AdminQueue bookings={bookings} dealerId={dealer.id} dealerName={dealer.shortName} />
+        <AdminQueue bookings={bookings} dealerId={dealer.id} dealerName={dealer.shortName} timeZone={dealer.timezone} />
       </div>
     </div>
   );

@@ -30,7 +30,8 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - **Kuota per gelombang:** setiap gelombang punya kuota `slotCapacity` (saat ini **4 slot untuk semua dealer**, disimpan per dealer agar mudah disesuaikan nanti). Booking aktif (`PENDING`, `CONFIRMED`, `IN_PROGRESS`) memakai kuota gelombangnya masing-masing; `CANCELLED`/`COMPLETED` tidak. Jika kuota gelombang penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
 - **Durasi layanan hanya estimasi informasi** (Diagnosa 60 mnt, Servis Rem/Ganti Ban 90 mnt, Servis Berkala 120 mnt, Stage 1 180 mnt); kapasitas tidak dihitung dengan overlap durasi.
 - Kuota tiap gelombang terpisah: gelombang 09:00 penuh tidak mengurangi kuota gelombang 11:00.
-- **Cutoff realtime tanpa toleransi (WIB):** untuk tanggal hari ini, gelombang hanya tampil & bisa dibooking bila `jam mulai > jam sekarang`. Tepat pukul 11:00:00 WIB gelombang 11:00 langsung hilang dan ditolak server (`409`). Jika semua gelombang hari ini sudah lewat, rider memilih tanggal berikutnya. Admin tetap melihat seluruh gelombang hari ini untuk laporan.
+- **Zona waktu Indonesia per dealer:** setiap dealer punya `timezone` — `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), atau `Asia/Jayapura` (WIT). Dealer Jawa memakai WIB, Sarana Bali memakai WITA. Cutoff realtime, "hari ini", jam buka, gelombang yang tampil, KPI admin, dan label zona (`WIB`/`WITA`/`WIT`) dihitung/ditampilkan sesuai zona waktu dealer masing-masing. Header workspace menampilkan jam zona dealer untuk admin dan zona provinsi area rumah untuk rider.
+- **Cutoff realtime tanpa toleransi:** untuk tanggal hari ini menurut zona waktu dealer, gelombang hanya tampil & bisa dibooking bila `jam mulai > jam sekarang` waktu setempat. Jika semua gelombang hari ini sudah lewat, rider memilih tanggal berikutnya. Admin tetap melihat seluruh gelombang hari ini untuk laporan.
 - **Satu motor hanya boleh punya satu booking servis aktif** (`PENDING`, `CONFIRMED`, atau `IN_PROGRESS`) pada satu waktu — lintas tanggal dan lintas gelombang. Booking baru untuk motor yang sama ditolak `409` sampai booking aktifnya `COMPLETED` (servis selesai) atau `CANCELLED` (dibatalkan).
 - `PENDING → CONFIRMED` tidak mengecek kapasitas ulang karena kuota gelombang sudah dipesan sejak PENDING.
 - `CONFIRMED → PENDING` tidak melepas slot; `CANCELLED` melepas slot.
@@ -99,7 +100,7 @@ Klik kartu akun demo di halaman login untuk mengisi otomatis. Tanggal demo relat
 | 5 | Sarana Harley-Davidson of Bali | Jimbaran, Badung | Bali | 4 | Setiap hari 09–18 | 0361-703839 |
 | 6 | Plaza Harley-Davidson of Surabaya | Surabaya | Jawa | 4 | Sen–Jum 09–17 · Sab 09–15 · Min 07–15 | 031-3597 2000 |
 
-Total 24 slot per gelombang (4 slot × 6 dealer). Data dihimpun dari situs resmi dealer dan pemberitaan dealer ke-6 (Kontan, Oktober 2025); verifikasi ulang sebelum produksi. Harga paket (Servis Berkala Rp 2.635.000, Stage 1 Rp 4.100.000, Servis Rem Rp 1.335.000, Ganti Ban Rp 3.400.000, Diagnosa Rp 350.000) adalah simulasi.
+Total 24 slot per gelombang (4 slot × 6 dealer). Zona waktu: 5 dealer di Jawa memakai **WIB**, Sarana Bali memakai **WITA**; dukungan **WIT** tersedia untuk wilayah Maluku/Papua. Data dihimpun dari situs resmi dealer dan pemberitaan dealer ke-6 (Kontan, Oktober 2025); verifikasi ulang sebelum produksi. Harga paket (Servis Berkala Rp 2.635.000, Stage 1 Rp 4.100.000, Servis Rem Rp 1.335.000, Ganti Ban Rp 3.400.000, Diagnosa Rp 350.000) adalah simulasi.
 
 ---
 

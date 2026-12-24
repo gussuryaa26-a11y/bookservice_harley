@@ -22,7 +22,7 @@ import {
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useToast } from "@/components/providers";
-import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, isRiderBookingActive, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, getTimeZoneLabel, isRiderBookingActive, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const STEPS = [
@@ -135,10 +135,11 @@ function DetailContent() {
   const isInProgress = current === "IN_PROGRESS";
   const currentStep = Math.max(0, STEPS.findIndex((s) => s.status === current));
   const autoRefresh = isRiderBookingActive(current, booking.date);
-  const cancelledAt = booking.cancelledAt ? formatDateTime(booking.cancelledAt) : null;
-  const completedAt = booking.completedAt ? formatDateTime(booking.completedAt) : null;
-  const startedAt = booking.startedAt ? formatDateTime(booking.startedAt) : null;
-  const confirmedAt = booking.confirmedAt ? formatDateTime(booking.confirmedAt) : null;
+  const zoneLabel = getTimeZoneLabel(booking.dealer.timezone);
+  const cancelledAt = booking.cancelledAt ? formatDateTime(booking.cancelledAt, true, booking.dealer.timezone) : null;
+  const completedAt = booking.completedAt ? formatDateTime(booking.completedAt, true, booking.dealer.timezone) : null;
+  const startedAt = booking.startedAt ? formatDateTime(booking.startedAt, true, booking.dealer.timezone) : null;
+  const confirmedAt = booking.confirmedAt ? formatDateTime(booking.confirmedAt, true, booking.dealer.timezone) : null;
 
   return (
     <div className="border-b border-line bg-base">
@@ -165,7 +166,7 @@ function DetailContent() {
             </div>
             <h1 className="display-xl mt-[var(--space-s)]">{booking.service.name}</h1>
             <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-xs)] gap-y-1 text-[length:var(--step-0)] text-ink-2">
-              <span className="inline-flex items-center gap-1.5"><CalendarDays size={17} className="text-ink-3" aria-hidden="true" /> {formatDateLong(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB</span>
+              <span className="inline-flex items-center gap-1.5"><CalendarDays size={17} className="text-ink-3" aria-hidden="true" /> {formatDateLong(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} {zoneLabel}</span>
               <span className="inline-flex items-center gap-1.5"><MapPin size={17} className="text-ink-3" aria-hidden="true" /> {booking.dealer.name}</span>
             </p>
           </div>
@@ -281,7 +282,7 @@ function DetailContent() {
                   <div>
                     <dt className="font-bold uppercase tracking-[0.08em] text-ink-3">Jadwal</dt>
                     <dd className="mt-1 font-semibold text-ink">{formatDateLong(booking.date)}</dd>
-                    <dd className="mt-0.5 text-ink-2">Pukul {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB · estimasi {booking.durationMinutes} menit</dd>
+                    <dd className="mt-0.5 text-ink-2">Pukul {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} {zoneLabel} · estimasi {booking.durationMinutes} menit</dd>
                   </div>
                   <div>
                     <dt className="font-bold uppercase tracking-[0.08em] text-ink-3">Dealer</dt>
@@ -298,7 +299,7 @@ function DetailContent() {
                   </div>
                   <p className="mt-[var(--space-xs)] text-[length:var(--step--2)] leading-relaxed text-ink-3">Harga paket adalah informasi awal, bukan tagihan final. Pembayaran dan rincian akhir dilakukan langsung di dealer.</p>
                 </div>
-                {lastUpdated && <p className="mt-[var(--space-m)] text-[length:var(--step--2)] text-ink-3">Diperbarui {formatDateTime(lastUpdated)}</p>}
+                {lastUpdated && <p className="mt-[var(--space-m)] text-[length:var(--step--2)] text-ink-3">Diperbarui {formatDateTime(lastUpdated, true, booking.dealer.timezone)}</p>}
               </div>
             </section>
 

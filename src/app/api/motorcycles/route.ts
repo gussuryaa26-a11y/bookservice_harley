@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, readJson } from "@/lib/http";
 import { validateMotorcycleInput, type MotorcycleInput } from "@/lib/motorcycle-validation";
-import { ACTIVE_RIDER_STATUSES } from "@/lib/constants";
+import { ACTIVE_RIDER_STATUSES, getTimeZoneLabel } from "@/lib/constants";
 import { getRiderSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET() {
     include: {
       bookings: {
         orderBy: { date: "desc" },
-        include: { dealer: { select: { shortName: true, name: true } }, service: { select: { name: true } } },
+        include: { dealer: { select: { shortName: true, name: true, timezone: true } }, service: { select: { name: true } } },
       },
     },
   });
@@ -58,6 +58,7 @@ export async function GET() {
               date: active[0].date,
               timeSlot: active[0].timeSlot,
               serviceName: active[0].service.name,
+              zoneLabel: getTimeZoneLabel(active[0].dealer.timezone),
             }
           : null,
       };

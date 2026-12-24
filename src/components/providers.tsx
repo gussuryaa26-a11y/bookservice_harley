@@ -88,6 +88,7 @@ export interface Session {
   homeLongitude: number | null;
   dealerId: string | null;
   dealerName: string | null;
+  dealerTimezone: string | null;
 }
 
 interface RiderLoginResult {
@@ -109,7 +110,7 @@ interface SessionContextValue extends Session {
   isAdmin: boolean;
   loginRider: (email: string, password: string) => Promise<RiderLoginResult>;
   registerRider: (input: RiderRegisterInput) => Promise<RiderLoginResult>;
-  loginAdmin: (dealerId: string, dealerName: string) => void;
+  loginAdmin: (dealerId: string, dealerName: string, dealerTimezone?: string | null) => void;
   updateRiderLocation: (areaId: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
@@ -125,6 +126,7 @@ const EMPTY_SESSION: Session = {
   homeLongitude: null,
   dealerId: null,
   dealerName: null,
+  dealerTimezone: null,
 };
 
 type RiderApiProfile = {
@@ -183,6 +185,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
                 ...riderFields(data.rider),
                 dealerId: null,
                 dealerName: null,
+                dealerTimezone: null,
               });
             }
           } else {
@@ -206,6 +209,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               homeLongitude: stored.homeLongitude ?? null,
               dealerId: null,
               dealerName: null,
+              dealerTimezone: null,
             });
           }
         }
@@ -221,6 +225,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           homeLongitude: null,
           dealerId: stored.dealerId ?? null,
           dealerName: stored.dealerName ?? null,
+          dealerTimezone: stored.dealerTimezone ?? null,
         });
       }
 
@@ -263,6 +268,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ...riderFields(data.rider as RiderApiProfile),
           dealerId: null,
           dealerName: null,
+          dealerTimezone: null,
         });
         return { ok: true };
       } catch {
@@ -289,6 +295,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ...riderFields(data.rider as RiderApiProfile),
           dealerId: null,
           dealerName: null,
+          dealerTimezone: null,
         });
         return { ok: true };
       } catch {
@@ -299,7 +306,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const loginAdmin = useCallback(
-    (dealerId: string, dealerName: string) => {
+    (dealerId: string, dealerName: string, dealerTimezone?: string | null) => {
       persist({
         role: "admin",
         riderName: "",
@@ -311,6 +318,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         homeLongitude: null,
         dealerId,
         dealerName,
+        dealerTimezone: dealerTimezone ?? null,
       });
     },
     [persist],
@@ -333,6 +341,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ...riderFields(data.rider as RiderApiProfile),
           dealerId: null,
           dealerName: null,
+          dealerTimezone: null,
         });
         return { ok: true };
       } catch {

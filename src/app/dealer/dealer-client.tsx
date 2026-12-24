@@ -531,7 +531,7 @@ export function DealerClient() {
                               <span>
                                 {closed
                                   ? "Bengkel tutup pada tanggal ini."
-                                  : dealer.workshopNote || dealer.hoursSummary}
+                                  : `${dealer.workshopNote || dealer.hoursSummary} · waktu setempat ${dealer.zoneLabel}`}
                               </span>
                             </p>
                             <p className="flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-[var(--space-2xs)]">

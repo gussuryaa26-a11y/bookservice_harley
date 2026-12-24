@@ -21,6 +21,7 @@ import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession, useToast } from "@/components/providers";
 import { formatDateLong, formatDateShort, formatNumber, formatRupiah, getServiceEndTime, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
+import { getTimeZoneLabel } from "@/lib/constants";
 import type { AdminAvailabilityResponse, AdminDashboardData } from "@/lib/types";
 
 function DashboardSkeleton() {
@@ -151,7 +152,7 @@ function AdminOverview() {
               </div>
               <h1 className="display-xl mt-[var(--space-s)]">{dealer.name}</h1>
               <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1 text-[length:var(--step--1)] text-ink-2">
-                <span className="inline-flex items-center gap-1.5"><CalendarDays size={16} className="text-ink-3" aria-hidden="true" /> {formatDateLong(today)}</span>
+                <span className="inline-flex items-center gap-1.5"><CalendarDays size={16} className="text-ink-3" aria-hidden="true" /> {formatDateLong(today)} · {getTimeZoneLabel(dealer.timezone)}</span>
                 <span className="inline-flex items-center gap-1.5"><Wrench size={16} className="text-ink-3" aria-hidden="true" /> {dealer.hoursSummary}</span>
               </p>
             </div>

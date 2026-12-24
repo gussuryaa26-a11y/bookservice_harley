@@ -94,6 +94,28 @@ export function formatNumber(value: number): string {
 }
 
 export const JAKARTA_TZ = "Asia/Jakarta";
+export const MAKASSAR_TZ = "Asia/Makassar";
+export const JAYAPURA_TZ = "Asia/Jayapura";
+
+export const INDONESIA_TIME_ZONES: Record<string, string> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
+
+/** Label zona waktu Indonesia: WIB / WITA / WIT. */
+export function getTimeZoneLabel(timeZone?: string | null): string {
+  return INDONESIA_TIME_ZONES[timeZone || JAKARTA_TZ] ?? "WIB";
+}
+
+/** Tentukan zona waktu Indonesia berdasarkan provinsi (untuk area rumah rider). */
+export function timeZoneForProvince(province?: string | null): string {
+  const p = String(province ?? "").toLowerCase();
+  if (!p) return JAKARTA_TZ;
+  if (/papua|maluku/.test(p)) return JAYAPURA_TZ;
+  if (/bali|nusa tenggara|ntb|ntt|sulawesi|gorontalo/.test(p)) return MAKASSAR_TZ;
+  return JAKARTA_TZ;
+}
 
 export function toDateKey(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -102,21 +124,26 @@ export function toDateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Tanggal hari ini menurut zona waktu Indonesia Barat (WIB). */
-export function todayJakartaKey(): string {
+/** Tanggal hari ini (YYYY-MM-DD) pada zona waktu tertentu. */
+export function todayKeyInZone(timeZone: string = JAKARTA_TZ): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: JAKARTA_TZ,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
 }
 
-/** Bulan berjalan (YYYY-MM) menurut WIB. */
-export function monthKeyJakarta(value: Date | string): string {
+/** Tanggal hari ini menurut zona waktu Indonesia Barat (WIB). */
+export function todayJakartaKey(): string {
+  return todayKeyInZone(JAKARTA_TZ);
+}
+
+/** Bulan berjalan (YYYY-MM) pada zona waktu tertentu. */
+export function monthKeyInZone(value: Date | string, timeZone: string = JAKARTA_TZ): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: JAKARTA_TZ,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -125,10 +152,15 @@ export function monthKeyJakarta(value: Date | string): string {
     .slice(0, 7);
 }
 
-/** Hari (0=Minggu) dan menit sejak tengah malam saat ini di WIB. */
-export function nowInJakarta(): { day: number; minutes: number } {
+/** Bulan berjalan (YYYY-MM) menurut WIB. */
+export function monthKeyJakarta(value: Date | string): string {
+  return monthKeyInZone(value, JAKARTA_TZ);
+}
+
+/** Hari (0=Minggu) dan menit sejak tengah malam saat ini pada zona waktu tertentu. */
+export function nowInZone(timeZone: string = JAKARTA_TZ): { day: number; minutes: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: JAKARTA_TZ,
+    timeZone,
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
@@ -141,9 +173,15 @@ export function nowInJakarta(): { day: number; minutes: number } {
   return { day: map[weekday] ?? 0, minutes: hour * 60 + minute };
 }
 
-export function isDealerOpenNow(hoursJson: string, dateKey: string = todayJakartaKey()): boolean {
-  if (dateKey !== todayJakartaKey()) return false;
-  const { day, minutes } = nowInJakarta();
+/** Hari (0=Minggu) dan menit sejak tengah malam saat ini di WIB. */
+export function nowInJakarta(): { day: number; minutes: number } {
+  return nowInZone(JAKARTA_TZ);
+}
+
+export function isDealerOpenNow(hoursJson: string, timeZone: string = JAKARTA_TZ, dateKey?: string): boolean {
+  const today = todayKeyInZone(timeZone);
+  if (dateKey && dateKey !== today) return false;
+  const { day, minutes } = nowInZone(timeZone);
   const hours = parseHours(hoursJson)[String(day)];
   if (!hours) return false;
   return minutes >= timeToMinutes(hours[0]) && minutes < timeToMinutes(hours[1]);
@@ -188,14 +226,14 @@ export function formatDayName(key: string): string {
   return new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(parseDateKey(key));
 }
 
-export function formatDateTime(value: Date | string, withTime = true): string {
+export function formatDateTime(value: Date | string, withTime = true, timeZone: string = JAKARTA_TZ): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "short",
     year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-    timeZone: JAKARTA_TZ,
+    timeZone,
   }).format(date);
 }
 

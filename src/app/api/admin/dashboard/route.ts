@@ -3,12 +3,13 @@ import { prisma } from "@/lib/prisma";
 import {
   ACTIVE_SLOT_STATUSES,
   getActiveWaveAt,
+  getTimeZoneLabel,
   getWaveSlotsForDate,
-  monthKeyJakarta,
-  nowInJakarta,
+  monthKeyInZone,
+  nowInZone,
   parseHours,
   summarizeHours,
-  todayJakartaKey,
+  todayKeyInZone,
 } from "@/lib/constants";
 import { jsonError, requireAdmin } from "@/lib/http";
 
@@ -26,9 +27,10 @@ export async function GET(request: Request) {
   const dealer = await prisma.dealer.findUnique({ where: { id: dealerId } });
   if (!dealer || !dealer.isOfficial) return jsonError("Dealer resmi tidak ditemukan.", 404);
 
-  const today = todayJakartaKey();
+  const timezone = dealer.timezone || "Asia/Jakarta";
+  const today = todayKeyInZone(timezone);
   const month = today.slice(0, 7);
-  const { minutes: nowMinutes } = nowInJakarta();
+  const { minutes: nowMinutes } = nowInZone(timezone);
 
   const bookings = await prisma.booking.findMany({
     where: { dealerId },
@@ -63,6 +65,8 @@ export async function GET(request: Request) {
         address: dealer.address,
         phone: dealer.phone,
         slotCapacity: dealer.slotCapacity,
+        timezone,
+        zoneLabel: getTimeZoneLabel(timezone),
         hoursSummary: summarizeHours(dealer.hoursJson),
         hours: parseHours(dealer.hoursJson),
       },
@@ -70,7 +74,7 @@ export async function GET(request: Request) {
       month,
       kpis: {
         totalBookings: bookings.length,
-        monthBookings: bookings.filter((b) => monthKeyJakarta(b.createdAt) === month).length,
+        monthBookings: bookings.filter((b) => monthKeyInZone(b.createdAt, timezone) === month).length,
         todayBookings: bookings.filter((b) => b.date === today).length,
         currentWave,
         usedSlotsNow,

@@ -4,11 +4,12 @@ import {
   addDaysKey,
   getDayHours,
   getServiceEndTime,
+  getTimeZoneLabel,
   getWaveSlotsForDate,
-  nowInJakarta,
+  nowInZone,
   timeToMinutes,
+  todayKeyInZone,
   toDateKey,
-  todayJakartaKey,
 } from "@/lib/constants";
 
 type Db = Prisma.TransactionClient;
@@ -28,6 +29,9 @@ export interface DealerDateAvailability {
   durationMinutes: number;
   /** Kuota slot untuk setiap gelombang jam mulai (saat ini 4 untuk semua dealer). */
   slotCapacity: number;
+  /** Zona waktu dealer (WIB/WITA/WIT) untuk cutoff & tampilan jam. */
+  timezone: string;
+  zoneLabel: string;
   isClosed: boolean;
   hours: [string, string] | null;
   totalWaves: number;
@@ -75,9 +79,10 @@ export async function getDealerAvailability(
   const counts = new Map<string, number>();
   for (const b of active) counts.set(b.timeSlot, (counts.get(b.timeSlot) ?? 0) + 1);
 
+  const timezone = dealer.timezone || "Asia/Jakarta";
   const includePastWaves = options?.includePastWaves ?? false;
-  const isToday = date === todayJakartaKey();
-  const nowMinutes = nowInJakarta().minutes;
+  const isToday = date === todayKeyInZone(timezone);
+  const nowMinutes = nowInZone(timezone).minutes;
   const waveTimes = isClosed
     ? []
     : getWaveSlotsForDate(dealer.hoursJson, date).filter((time) => includePastWaves || !isToday || timeToMinutes(time) > nowMinutes);
@@ -104,6 +109,8 @@ export async function getDealerAvailability(
     serviceName: service?.name ?? null,
     durationMinutes,
     slotCapacity,
+    timezone,
+    zoneLabel: getTimeZoneLabel(timezone),
     isClosed,
     hours: dayHours,
     totalWaves,

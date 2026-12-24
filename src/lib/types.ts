@@ -28,6 +28,7 @@ export interface MotorcycleSummary {
     date: string;
     timeSlot: string;
     serviceName: string;
+    zoneLabel?: string;
   } | null;
 }
 
@@ -44,6 +45,8 @@ export interface DealerListItem {
   longitude: number;
   isOfficial: boolean;
   slotCapacity: number;
+  timezone: string;
+  zoneLabel: string;
   hours: Record<string, [string, string] | null>;
   hoursSummary: string;
   workshopNote: string | null;
@@ -109,6 +112,7 @@ export interface BookingApiItem {
     island: string;
     address: string;
     phone: string;
+    timezone: string;
   };
   service: {
     id: string;
@@ -145,6 +149,8 @@ export interface AdminDashboardData {
     address: string;
     phone: string;
     slotCapacity: number;
+    timezone: string;
+    zoneLabel: string;
     hoursSummary: string;
     hours: Record<string, [string, string] | null>;
   };
@@ -168,6 +174,8 @@ export interface AdminAvailabilityDate {
   serviceName: string | null;
   durationMinutes: number;
   slotCapacity: number;
+  timezone: string;
+  zoneLabel: string;
   isClosed: boolean;
   hours: [string, string] | null;
   totalWaves: number;

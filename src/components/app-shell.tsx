@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { useSession } from "@/components/providers";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getTimeZoneLabel, JAKARTA_TZ, timeZoneForProvince } from "@/lib/constants";
+import { findHomeArea } from "@/lib/home-areas";
 
 interface NavItem {
   href: string;
@@ -82,21 +84,21 @@ function getPageMeta(pathname: string, nav: NavGroup[]): { title: string; sectio
   return { title: "Workspace", section: "Sistem" };
 }
 
-function formatClock(date: Date): string {
+function formatClock(date: Date, timeZone: string): string {
   const datePart = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: "Asia/Jakarta",
+    timeZone,
   }).format(date);
   const timePart = new Intl.DateTimeFormat("id-ID", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: "Asia/Jakarta",
+    timeZone,
   }).format(date);
-  return `${datePart} · ${timePart} WIB`;
+  return `${datePart} · ${timePart} ${getTimeZoneLabel(timeZone)}`;
 }
 
 /**
@@ -113,11 +115,15 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { hydrated, role: sessionRole, riderName, dealerName, dealerId, logout } = useSession();
+  const { hydrated, role: sessionRole, riderName, dealerName, dealerId, dealerTimezone, homeAreaId, logout } = useSession();
   const [open, setOpen] = useState(false);
   const [clock, setClock] = useState<string>("");
 
   const effectiveRole = role === "auto" || !role ? sessionRole : role;
+  const clockTimeZone =
+    effectiveRole === "admin"
+      ? dealerTimezone || JAKARTA_TZ
+      : timeZoneForProvince(findHomeArea(homeAreaId)?.province);
 
   useEffect(() => {
     setOpen(false);
@@ -133,11 +139,11 @@ export function AppShell({
   }, [open]);
 
   useEffect(() => {
-    const tick = () => setClock(formatClock(new Date()));
+    const tick = () => setClock(formatClock(new Date(), clockTimeZone));
     tick();
     const timer = window.setInterval(tick, 30000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [clockTimeZone]);
 
   // Halaman bersama (Peta Dealer) tanpa sesi → arahkan ke login.
   useEffect(() => {

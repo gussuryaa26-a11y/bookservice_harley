@@ -547,7 +547,7 @@ function GarageContent() {
                       <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
                         <StatusBadge status={moto.nextBooking.status} />
                         <span className="text-[length:var(--step--1)] text-ink-2">
-                          {moto.nextBooking.serviceName} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot}
+                          {moto.nextBooking.serviceName} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot} {moto.nextBooking.zoneLabel ?? "WIB"}
                         </span>
                       </div>
                       <Link href={`/rider/booking/${moto.nextBooking.id}`} className="link-arrow shrink-0">

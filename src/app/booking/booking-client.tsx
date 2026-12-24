@@ -32,10 +32,12 @@ import {
   formatRupiah,
   getDayHours,
   getServiceEndTime,
+  getTimeZoneLabel,
   isValidDateKey,
   STATUS_LABELS,
   summarizeHours,
   todayJakartaKey,
+  todayKeyInZone,
 } from "@/lib/constants";
 import { findHomeArea, HOME_AREAS } from "@/lib/home-areas";
 import { formatDistanceKm, haversineKm } from "@/lib/geo";
@@ -93,6 +95,8 @@ interface DealerAvailability {
   activeBookings: number;
   maxWaveUsed: number;
   remainingSlots: number;
+  timezone: string;
+  zoneLabel: string;
   isClosed: boolean;
   hours: [string, string] | null;
   slots: Array<{ time: string; endTime: string; booked: number; remaining: number; available: boolean }>;
@@ -143,7 +147,7 @@ function BookingWizard() {
       color: string | null;
       sourceType: string;
       activeBookings: number;
-      nextBooking: { id: string; code: string; status: string; date: string; timeSlot: string; serviceName: string } | null;
+      nextBooking: { id: string; code: string; status: string; date: string; timeSlot: string; serviceName: string; zoneLabel?: string } | null;
     }>
   >([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
@@ -178,6 +182,8 @@ function BookingWizard() {
   const selectedMotor = motorcycles.find((m) => m.id === motorcycleId && m.activeBookings === 0) ?? null;
   const selectedDealer = dealers.find((d) => d.id === dealerId) ?? null;
   const selectedService = services.find((s) => s.id === serviceId) ?? null;
+  const zoneLabel = availability?.zoneLabel ?? selectedDealer?.zoneLabel ?? "WIB";
+  const dealerToday = selectedDealer ? todayKeyInZone(selectedDealer.timezone || "Asia/Jakarta") : today;
 
   const bookingDraft: BookingDraft = useMemo(
     () => ({ step, motorcycleId, dealerId, serviceId, date, timeSlot, notes }),
@@ -195,9 +201,11 @@ function BookingWizard() {
       onRestore: (draft) => {
         const validStep = draft.step === 2 || draft.step === 3 ? draft.step : 1;
         const motoOk = motorcycles.some((m) => m.id === draft.motorcycleId && m.activeBookings === 0);
-        const dealerOk = dealers.some((d) => d.id === draft.dealerId);
+        const draftDealer = dealers.find((d) => d.id === draft.dealerId);
+        const dealerOk = Boolean(draftDealer);
         const serviceOk = services.some((s) => s.id === draft.serviceId);
-        const dateOk = isValidDateKey(draft.date) && draft.date >= today && draft.date <= maxDate;
+        const draftToday = draftDealer ? todayKeyInZone(draftDealer.timezone || "Asia/Jakarta") : today;
+        const dateOk = isValidDateKey(draft.date) && draft.date >= draftToday && draft.date <= maxDate;
         setStep(validStep);
         setMotorcycleId(motoOk ? draft.motorcycleId : "");
         setDealerId(dealerOk ? draft.dealerId : "");
@@ -357,6 +365,11 @@ function BookingWizard() {
 
   const selectDealer = (id: string) => {
     setDealerId(id);
+    const nextDealer = dealers.find((d) => d.id === id);
+    if (nextDealer) {
+      const nextToday = todayKeyInZone(nextDealer.timezone || "Asia/Jakarta");
+      if (date < nextToday) setDate(nextToday);
+    }
     setTimeSlot("");
     setSubmitError("");
   };
@@ -381,7 +394,7 @@ function BookingWizard() {
   const step2Valid = Boolean(
     selectedService &&
       isValidDateKey(date) &&
-      date >= today &&
+      date >= dealerToday &&
       date <= maxDate &&
       timeSlot &&
       availability &&
@@ -498,7 +511,7 @@ function BookingWizard() {
                   <p className="mt-[var(--space-2xs)] font-semibold leading-snug text-ink">
                     {formatDateLong(result.date)}
                     <br />
-                    {result.timeSlot}–{getServiceEndTime(result.timeSlot, result.durationMinutes)} WIB
+                    {result.timeSlot}–{getServiceEndTime(result.timeSlot, result.durationMinutes)} {getTimeZoneLabel(result.dealer.timezone)}
                   </p>
                 </div>
                 <div className="bg-surface p-[var(--space-m)]">
@@ -638,7 +651,7 @@ function BookingWizard() {
                                     Motor ini masih memiliki booking aktif
                                     {moto.nextBooking ? (
                                       <>
-                                        {" "}(<strong className="font-mono font-semibold text-ink">{moto.nextBooking.code}</strong> · {STATUS_LABELS[moto.nextBooking.status] ?? moto.nextBooking.status} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot} WIB).
+                                        {" "}(<strong className="font-mono font-semibold text-ink">{moto.nextBooking.code}</strong> · {STATUS_LABELS[moto.nextBooking.status] ?? moto.nextBooking.status} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot} {moto.nextBooking.zoneLabel ?? "WIB"}).
                                         {" "}<Link href={`/rider/booking/${moto.nextBooking.id}`} className="font-semibold text-accent-text underline decoration-1 underline-offset-4">Lihat booking</Link>.
                                       </>
                                     ) : "."}{" "}
@@ -859,13 +872,13 @@ function BookingWizard() {
                     <div className="grid gap-[var(--space-s)] sm:grid-cols-[220px_1fr] sm:items-start">
                       <div>
                         <label htmlFor="booking-date" className="sr-only">Tanggal servis</label>
-                        <input id="booking-date" type="date" className="input" min={today} max={maxDate} value={date} onChange={(event) => { if (isValidDateKey(event.target.value)) { setDate(event.target.value); setSubmitError(""); } }} aria-describedby="booking-date-hint" />
+                        <input id="booking-date" type="date" className="input" min={dealerToday} max={maxDate} value={date} onChange={(event) => { if (isValidDateKey(event.target.value)) { setDate(event.target.value); setSubmitError(""); } }} aria-describedby="booking-date-hint" />
                         <p id="booking-date-hint" className="field-hint mt-[var(--space-2xs)]">Pilih antara hari ini dan {formatDateLong(maxDate)}.</p>
                       </div>
                       <div className="border border-line bg-base p-[var(--space-s)]">
                         <p className="font-semibold text-ink">{formatDateLong(date)}</p>
                         <p className="mt-1 text-[length:var(--step--1)] text-ink-2">
-                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} WIB · ${availability.totalWaves} gelombang · ${availability.slotCapacity} slot per gelombang · estimasi layanan ${availability.durationMinutes} menit.` : "Jadwal belum tersedia."}
+                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} ${zoneLabel} · ${availability.totalWaves} gelombang · ${availability.slotCapacity} slot per gelombang · estimasi layanan ${availability.durationMinutes} menit.` : "Jadwal belum tersedia."}
                         </p>
                         {!availabilityLoading && availability?.isClosed && (
                           <div className="mt-[var(--space-xs)]">
@@ -970,7 +983,7 @@ function BookingWizard() {
                         { label: "Motor", value: `${selectedMotor.model} ${selectedMotor.year}`, sub: `VIN ${selectedMotor.vin}${selectedMotor.plateNumber ? ` · ${selectedMotor.plateNumber}` : ""}` },
                         { label: "Dealer", value: selectedDealer.name, sub: `${selectedDealer.city} · ${selectedDealer.phone}` },
                         { label: "Layanan", value: selectedService.name, sub: `Harga paket · estimasi pengerjaan ± ${selectedService.durationMinutes} menit` },
-                        { label: "Jadwal", value: formatDateLong(date), sub: timeSlot ? `Pukul ${timeSlot}–${getServiceEndTime(timeSlot, selectedService.durationMinutes)} WIB (estimasi ${selectedService.durationMinutes} menit)` : "—" },
+                        { label: "Jadwal", value: formatDateLong(date), sub: timeSlot ? `Pukul ${timeSlot}–${getServiceEndTime(timeSlot, selectedService.durationMinutes)} ${zoneLabel} (estimasi ${selectedService.durationMinutes} menit)` : "—" },
                       ].map((row) => (
                         <div key={row.label} className="grid gap-1 border-b border-line py-[var(--space-s)] sm:grid-cols-[140px_1fr] sm:gap-[var(--space-s)]">
                           <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-3">{row.label}</dt>
@@ -1025,7 +1038,7 @@ function BookingWizard() {
                 <dl className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] text-[length:var(--step--1)]">
                   <div className="flex items-start gap-[var(--space-2xs)]"><Bike size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Motor</dt><dd className="font-semibold text-ink">{selectedMotor ? `${selectedMotor.model} ${selectedMotor.year}` : "Belum dipilih"}</dd></div></div>
                   <div className="flex items-start gap-[var(--space-2xs)]"><MapPin size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Dealer</dt><dd className="font-semibold text-ink">{selectedDealer ? selectedDealer.shortName : "Belum dipilih"}</dd><dd className="text-ink-3">{selectedDealer?.city ?? "—"}</dd></div></div>
-                  <div className="flex items-start gap-[var(--space-2xs)]"><CalendarCheck size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Jadwal</dt><dd className="font-semibold text-ink">{formatDateLong(date)}{timeSlot ? ` · ${timeSlot}–${getServiceEndTime(timeSlot, selectedService?.durationMinutes ?? 60)} WIB` : ""}</dd></div></div>
+                  <div className="flex items-start gap-[var(--space-2xs)]"><CalendarCheck size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Jadwal</dt><dd className="font-semibold text-ink">{formatDateLong(date)}{timeSlot ? ` · ${timeSlot}–${getServiceEndTime(timeSlot, selectedService?.durationMinutes ?? 60)} ${zoneLabel}` : ""}</dd></div></div>
                 </dl>
                 <div className="mt-[var(--space-m)] border-t border-line pt-[var(--space-m)]">
                   <div className="flex items-baseline justify-between gap-[var(--space-s)]">

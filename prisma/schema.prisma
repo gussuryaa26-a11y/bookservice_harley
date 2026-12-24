@@ -24,6 +24,7 @@ model Dealer {
   longitude    Float
   isOfficial   Boolean   @default(true)
   slotCapacity Int
+  timezone     String    @default("Asia/Jakarta") // Asia/Jakarta (WIB) | Asia/Makassar (WITA) | Asia/Jayapura (WIT)
   hoursJson    String
   workshopNote String?
   createdAt    DateTime  @default(now())

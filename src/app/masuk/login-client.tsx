@@ -24,6 +24,7 @@ interface DealerOption {
   name: string;
   shortName: string;
   city: string;
+  timezone?: string;
 }
 
 const DEMO_RIDER_ACCOUNTS = [
@@ -292,7 +293,7 @@ export function LoginClient() {
         }
         return;
       }
-      loginAdmin(data.dealer.id, data.dealer.name);
+      loginAdmin(data.dealer.id, data.dealer.name, data.dealer.timezone ?? null);
       clearAdminDraft();
       toast(`Masuk sebagai Admin ${data.dealer.shortName}.`, "success");
       router.push(safeNext(nextParam, "admin"));
