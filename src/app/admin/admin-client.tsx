@@ -362,32 +362,6 @@ function AdminOverview() {
               </ul>
             </section>
 
-            <section className="card p-[var(--space-m)]" aria-labelledby="akses-heading">
-              <h2 id="akses-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Akses cepat</h2>
-              <ul className="mt-[var(--space-s)] flex flex-col">
-                {[
-                  { href: "/admin/antrean", icon: ClipboardList, title: "Antrean booking", text: `${bookings.length} booking tercatat` },
-                  { href: "/admin/antrean?status=CONFIRMED", icon: Clock, title: "Terkonfirmasi", text: `${kpis.confirmedToday} jadwal hari ini siap dimulai` },
-                  { href: "/admin/antrean?status=IN_PROGRESS", icon: Wrench, title: "Sedang dikerjakan", text: `${kpis.inProgress} booking sedang dikerjakan` },
-                  { href: `/dealer?dealer=${dealer.id}`, icon: MapPin, title: "Peta dealer", text: "Lihat profil & sisa slot" },
-                ].map((item, index) => {
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.href} className={index > 0 ? "border-t border-line" : ""}>
-                      <Link href={item.href} className="flex min-h-[56px] items-center gap-[var(--space-s)] py-[var(--space-xs)] transition-colors hover:text-accent-text">
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-base text-accent-text" aria-hidden="true"><Icon size={17} /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[length:var(--step--1)] font-semibold text-ink">{item.title}</span>
-                          <span className="block text-[length:var(--step--2)] text-ink-3">{item.text}</span>
-                        </span>
-                        <ChevronRight size={17} className="shrink-0 text-ink-3" aria-hidden="true" />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-
             <section className="card p-[var(--space-m)]" aria-labelledby="info-dealer-heading">
               <h2 id="info-dealer-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Informasi dealer</h2>
               <dl className="mt-[var(--space-s)] flex flex-col gap-[var(--space-xs)] text-[length:var(--step--1)]">
