@@ -184,6 +184,23 @@ function BookingWizard() {
   const topRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+  const dealerSectionRef = useRef<HTMLFieldSetElement>(null);
+  const dealerHeadingRef = useRef<HTMLLegendElement>(null);
+  const scrollToDealerOnLoadRef = useRef(false);
+
+  const focusDealerPicker = useCallback(() => {
+    window.setTimeout(() => {
+      dealerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      dealerHeadingRef.current?.focus({ preventScroll: true });
+    }, 80);
+  }, []);
+
+  const handleSelectMotor = (id: string) => {
+    setMotorcycleId(id);
+    setMotorMenuOpen(false);
+    setSubmitError("");
+    focusDealerPicker();
+  };
 
   const selectedMotor = motorcycles.find((m) => m.id === motorcycleId && m.activeBookings === 0) ?? null;
   const selectedDealer = dealers.find((d) => d.id === dealerId) ?? null;
@@ -303,7 +320,10 @@ function BookingWizard() {
         const qDealer = searchParams.get("dealer") || "";
         const qService = searchParams.get("layanan") || "";
         const qDate = searchParams.get("tanggal") || "";
-        if (qMotor && motoData.motorcycles.some((m) => m.id === qMotor && m.activeBookings === 0)) setMotorcycleId(qMotor);
+        if (qMotor && motoData.motorcycles.some((m) => m.id === qMotor && m.activeBookings === 0)) {
+          setMotorcycleId(qMotor);
+          scrollToDealerOnLoadRef.current = true;
+        }
         if (qDealer && dealerData.dealers.some((d) => d.id === qDealer)) setDealerId(qDealer);
         if (qService && serviceData.services.some((s) => s.id === qService)) setServiceId(qService);
         if (isValidDateKey(qDate) && qDate >= today && qDate <= addDaysKey(today, 60)) setDate(qDate);
@@ -319,6 +339,14 @@ function BookingWizard() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, reloadKey]);
+
+  // Bila datang dari tombol "Booking servis" di garasi (?motor=...), langsung arahkan ke pilihan dealer & peta.
+  useEffect(() => {
+    if (!initialLoading && !initialError && scrollToDealerOnLoadRef.current) {
+      scrollToDealerOnLoadRef.current = false;
+      focusDealerPicker();
+    }
+  }, [initialLoading, initialError, focusDealerPicker]);
 
   // Segarkan ketersediaan gelombang secara berkala agar gelombang yang sudah lewat hari ini langsung hilang.
   useEffect(() => {
@@ -660,6 +688,7 @@ function BookingWizard() {
                         <div ref={motorDropdownRef} className="relative">
                           <button
                             type="button"
+                            id="motor-select-trigger"
                             onClick={() => setMotorMenuOpen((open) => !open)}
                             aria-haspopup="listbox"
                             aria-expanded={motorMenuOpen}
@@ -723,11 +752,7 @@ function BookingWizard() {
                                     role="option"
                                     aria-selected={selected}
                                     disabled={locked}
-                                    onClick={() => {
-                                      setMotorcycleId(moto.id);
-                                      setMotorMenuOpen(false);
-                                      setSubmitError("");
-                                    }}
+                                    onClick={() => handleSelectMotor(moto.id)}
                                     className={`flex w-full items-start gap-2.5 border p-2.5 text-left transition-colors ${
                                       selected
                                         ? "border-accent bg-base shadow-[inset_3px_0_0_var(--accent)]"
@@ -783,8 +808,8 @@ function BookingWizard() {
                     )}
                   </fieldset>
 
-                  <fieldset>
-                    <legend className="field-label mb-[var(--space-xs)]">2. Dealer resmi tujuan servis</legend>
+                  <fieldset ref={dealerSectionRef} id="dealer-picker" className="scroll-mt-[88px]">
+                    <legend ref={dealerHeadingRef} tabIndex={-1} className="field-label mb-[var(--space-xs)] outline-none">2. Dealer resmi tujuan servis</legend>
                     <div className="border border-line bg-base p-[var(--space-s)]">
                       <div className="flex flex-col gap-[var(--space-s)] sm:flex-row sm:items-end sm:justify-between">
                         <div className="field w-full sm:max-w-[320px]">

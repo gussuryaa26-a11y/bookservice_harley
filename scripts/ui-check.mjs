@@ -205,6 +205,20 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   if (plateStillThere !== "B 777 DRF") throw new Error(`Nilai plat hilang saat kembali ke identitas: ${plateStillThere}`);
 });
 
+await run("Garasi → tombol Booking servis langsung diarahkan ke pilihan dealer & peta", async () => {
+  await page.getByRole("link", { name: /^Booking servis .+/i }).first().click();
+  await page.waitForURL(/\/booking\?motor=/);
+  await page.getByRole("heading", { name: /pilih motor & dealer/i }).waitFor({ timeout: 12000 });
+  await page.waitForFunction(() => {
+    const fs = document.querySelector("#dealer-picker");
+    if (!fs) return false;
+    const rect = fs.getBoundingClientRect();
+    return rect.top >= -20 && rect.top < window.innerHeight * 0.7;
+  }, { timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot(page, "sys-booking-dealer-from-garage.png");
+});
+
 await run("Sidebar rider → Booking Saya", async () => {
   await page.locator("#app-sidebar").getByRole("link", { name: "Booking Saya", exact: true }).click();
   await page.waitForURL("**/rider/booking");
@@ -217,14 +231,20 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
   await page.locator("#app-sidebar").getByRole("link", { name: "Booking Servis", exact: true }).click();
   await page.waitForURL("**/booking");
   await page.getByRole("heading", { name: /pilih motor & dealer/i }).waitFor();
-  await page.getByRole("button", { name: /pilih motor yang akan diservis/i }).click();
+  await page.locator("#motor-select-trigger").click();
   const motorListbox = page.getByRole("listbox", { name: /daftar motor di garasi/i });
   await motorListbox.waitFor();
   const optionCount = await motorListbox.getByRole("option").count();
   if (optionCount !== 2) throw new Error(`Dropdown motor harus menampilkan 2 motor terdaftar, dapat ${optionCount}`);
   await page.waitForTimeout(250);
   await shot(page, "sys-booking-motor-dropdown.png");
-  await page.keyboard.press("Escape");
+  await motorListbox.locator('button[role="option"]:not([disabled])').first().click();
+  await page.waitForFunction(() => {
+    const fs = document.querySelector("#dealer-picker");
+    if (!fs) return false;
+    const rect = fs.getBoundingClientRect();
+    return rect.top >= -20 && rect.top < window.innerHeight * 0.7;
+  }, { timeout: 8000 });
   const dealerList = page.getByRole("list", { name: "Daftar dealer resmi tujuan servis" });
   await dealerList.getByRole("button").first().waitFor();
   await page.waitForTimeout(1500);

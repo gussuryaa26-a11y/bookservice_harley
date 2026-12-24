@@ -626,7 +626,11 @@ function GarageContent() {
                         <CalendarCheck size={15} aria-hidden="true" /> Booking terkunci
                       </span>
                     ) : (
-                      <Link href={`/booking?motor=${moto.id}`} className="btn btn-primary btn-sm">
+                      <Link
+                        href={`/booking?motor=${moto.id}`}
+                        className="btn btn-primary btn-sm"
+                        aria-label={`Booking servis ${moto.model} ${moto.plateNumber ?? ""}`.trim()}
+                      >
                         <CalendarCheck size={15} aria-hidden="true" /> Booking servis
                       </Link>
                     )}
