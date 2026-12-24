@@ -169,6 +169,7 @@ function BookingWizard() {
   const [timeSlot, setTimeSlot] = useState("");
   const [notes, setNotes] = useState("");
 
+  const [showAllDealers, setShowAllDealers] = useState(false);
   const [availability, setAvailability] = useState<DealerAvailability | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState("");
@@ -271,6 +272,8 @@ function BookingWizard() {
     [home, sameIslandDealers],
   );
   const firstOtherIslandIndex = home ? sameIslandDealers.length : -1;
+  const visibleDealers = showAllDealers ? orderedDealers : orderedDealers.slice(0, 3);
+  const hasMoreDealers = orderedDealers.length > 3;
 
   /* ---------- Muat data awal ---------- */
   useEffect(() => {
@@ -406,6 +409,7 @@ function BookingWizard() {
     }
     const area = HOME_AREAS.find((item) => item.id === areaId);
     setDealerId("");
+    setShowAllDealers(false);
     setTimeSlot("");
     setSubmitError("");
     toast(`Tempat tinggal disimpan di ${area?.city ?? "lokasi baru"}. Peta diarahkan ke daerah tersebut dan rekomendasi diperbarui.`, "success");
@@ -787,26 +791,18 @@ function BookingWizard() {
                           <label htmlFor="rider-home-area" className="flex items-center gap-1.5">
                             <Home size={15} className="text-accent-text" aria-hidden="true" /> Kota tempat tinggal Anda
                           </label>
-                          <select id="rider-home-area" className="select" value={homeAreaId ?? ""} onChange={(event) => void handleHomeAreaChange(event.target.value)} disabled={savingLocation} aria-describedby="rider-home-area-hint">
+                          <select id="rider-home-area" className="select" value={homeAreaId ?? ""} onChange={(event) => void handleHomeAreaChange(event.target.value)} disabled={savingLocation} aria-describedby={savingLocation ? "rider-home-area-hint" : undefined}>
                             <option value="">— Pilih kota tempat tinggal —</option>
                             {HOME_AREAS.map((area) => (
                               <option key={area.id} value={area.id}>{area.city} — {area.province}</option>
                             ))}
                           </select>
                         </div>
-                        <p id="rider-home-area-hint" className="max-w-[46ch] text-[length:var(--step--1)] leading-relaxed text-ink-2 sm:text-right">
-                          {savingLocation ? (
-                            "Menyimpan lokasi tempat tinggal…"
-                          ) : home ? (
-                            sameIslandDealers.length > 0 ? (
-                              <>Rekomendasi dihitung dari <strong className="font-semibold text-ink">{home.city}</strong> dan hanya mencakup dealer resmi di <strong className="font-semibold text-ink">Pulau {home.island}</strong>.</>
-                            ) : (
-                              <>Belum ada dealer resmi di <strong className="font-semibold text-ink">Pulau {home.island}</strong>. Dealer di luar pulau tetap dapat dipilih manual, tetapi tidak masuk rekomendasi.</>
-                            )
-                          ) : (
-                            "Pilih kota tempat tinggal agar dealer terdekat di pulau yang sama ditandai ★ sebagai rekomendasi. Anda tetap bebas memilih dealer mana pun."
-                          )}
-                        </p>
+                        {savingLocation && (
+                          <p id="rider-home-area-hint" className="text-[length:var(--step--1)] leading-relaxed text-ink-2 sm:text-right">
+                            Menyimpan lokasi tempat tinggal…
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -815,17 +811,16 @@ function BookingWizard() {
                         <div className="card overflow-hidden">
                           <div className="flex flex-wrap items-center justify-between gap-x-[var(--space-s)] gap-y-1 border-b border-line px-[var(--space-s)] py-2">
                             <p className="inline-flex items-center gap-1.5 text-[length:var(--step--1)] font-semibold text-ink">
-                              <MapPin size={15} className="text-accent-text" aria-hidden="true" /> Peta dealer resmi
-                              {home && <span className="font-normal text-ink-3">· area <strong className="font-semibold text-ink-2">{home.city}</strong></span>}
+                              <MapPin size={15} className="text-accent-text" aria-hidden="true" />
+                              {home ? <>Area <strong className="font-semibold text-ink-2">{home.city}</strong></> : "Area tempat tinggal belum dipilih"}
                             </p>
-                            <div className="flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1">
-                              <p className="text-[10px] text-ink-3"><span className="font-bold text-[color:var(--success)]">★</span> rekomendasi pulau sama · klik pin untuk memilih</p>
-                              {home && dealerId && (
+                            {home && dealerId && (
+                              <div className="flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1">
                                 <button type="button" onClick={() => selectDealer("")} className="inline-flex min-h-[32px] items-center gap-1 border border-line px-2 text-[10px] font-bold uppercase tracking-[0.06em] text-ink-2 transition-colors hover:border-accent hover:text-accent-text">
                                   <Home size={12} aria-hidden="true" /> Kembali ke area saya
                                 </button>
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </div>
                           {mapTileError && (
                             <div className="flex items-start gap-2 border-b border-line bg-[color:var(--warning-bg)] px-[var(--space-s)] py-2 text-[color:var(--warning-text)]" role="status">
@@ -855,8 +850,8 @@ function BookingWizard() {
                             <p className="text-[length:var(--step--2)] leading-snug">Belum ada dealer resmi di Pulau {home.island}. Daftar di bawah adalah dealer pulau lain—bukan rekomendasi—dan tetap bisa dipilih manual.</p>
                           </div>
                         )}
-                        <ul className="flex max-h-[300px] flex-col gap-2 overflow-y-auto pr-1 sm:max-h-[340px]" aria-label="Daftar dealer resmi tujuan servis">
-                          {orderedDealers.map((dealer, index) => {
+                        <ul id="dealer-recommendations-list" className="flex max-h-[300px] flex-col gap-2 overflow-y-auto pr-1 sm:max-h-[340px]" aria-label="Daftar dealer resmi tujuan servis">
+                          {visibleDealers.map((dealer, index) => {
                             const selected = dealerId === dealer.id;
                             const recommended = recommendedIds.includes(dealer.id);
                             const otherIsland = Boolean(home && home.island && dealer.island !== home.island);
@@ -874,7 +869,6 @@ function BookingWizard() {
                                       <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center font-display text-[length:var(--step-0)] font-extrabold ${selected ? "bg-accent text-[#111111]" : recommended ? "border border-[color:var(--success)] text-[color:var(--success)]" : "border border-line text-ink-2"}`} aria-hidden="true">{index + 1}</span>
                                       <span className="min-w-0">
                                         <span className="block text-[length:var(--step--1)] font-semibold leading-snug text-ink">{dealer.shortName} <span className="font-normal text-ink-3">· {dealer.city}</span></span>
-                                        <span className="mt-0.5 block text-[length:var(--step--2)] leading-snug text-ink-2">{dealer.name}</span>
                                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                           {recommended && <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] text-[color:var(--success)]"><Star size={11} fill="currentColor" aria-hidden="true" /> Rekomendasi #{index + 1}</span>}
                                           {otherIsland && <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[color:var(--warning-text)]">Luar pulau</span>}
@@ -889,8 +883,22 @@ function BookingWizard() {
                             );
                           })}
                         </ul>
+                        {hasMoreDealers && (
+                          <div className="mt-[var(--space-xs)] flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => setShowAllDealers((open) => !open)}
+                              aria-expanded={showAllDealers}
+                              aria-controls="dealer-recommendations-list"
+                              className="link-arrow"
+                            >
+                              {showAllDealers ? "Tampilkan lebih sedikit" : "Lihat lebih banyak"}
+                              <ChevronDown size={16} className={showAllDealers ? "rotate-180 transition-transform" : "transition-transform"} aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
                         <p className="mt-[var(--space-2xs)] flex items-start gap-1.5 text-[length:var(--step--2)] leading-snug text-ink-3">
-                          <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" /> Jarak adalah perkiraan garis lurus dari pusat kota tempat tinggal. Rekomendasi hanya untuk dealer di pulau yang sama; dealer di luar pulau tetap dapat dipilih manual.
+                          <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" /> Jarak adalah perkiraan garis lurus dari pusat kota dengan tempat tinggal anda. Rekomendasi hanya untuk dealer di pulau yang sama; dealer di luar pulau tetap dapat dipilih manual.
                         </p>
                       </div>
                     </div>

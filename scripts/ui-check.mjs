@@ -243,6 +243,12 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
   const firstDefault = (await dealerList.getByRole("button").first().innerText()).replace(/\s+/g, " ");
   if (!/Rekomendasi #1/i.test(firstDefault)) throw new Error(`Item pertama tidak bertanda rekomendasi: ${firstDefault}`);
   if (!/dari rumah/i.test(firstDefault)) throw new Error("Jarak dari rumah tidak tampil");
+  const collapsedCount = await dealerList.getByRole("button").count();
+  if (collapsedCount > 3) throw new Error(`Daftar rekomendasi harus maksimal 3 item sebelum diperluas, dapat ${collapsedCount}`);
+  await page.getByRole("button", { name: /lihat lebih banyak/i }).click();
+  await page.waitForFunction(() => document.querySelectorAll('ul[aria-label="Daftar dealer resmi tujuan servis"] button').length > 3, { timeout: 5000 });
+  await page.getByRole("button", { name: /tampilkan lebih sedikit/i }).click();
+  await page.waitForFunction(() => document.querySelectorAll('ul[aria-label="Daftar dealer resmi tujuan servis"] button').length <= 3, { timeout: 5000 });
 
   // Ganti tempat tinggal ke Bandung → rekomendasi #1 Siliwangi & peta otomatis zoom ke Bandung.
   await page.locator("#rider-home-area").selectOption("bandung");
