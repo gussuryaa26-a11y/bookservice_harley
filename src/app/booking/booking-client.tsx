@@ -548,10 +548,7 @@ function BookingWizard() {
           <div className="card overflow-hidden shadow-[var(--shadow-near),var(--shadow-far)]" role="status">
             <div className="h-[4px] bg-accent" aria-hidden="true" />
             <div className="p-[var(--space-l)] sm:p-[var(--space-2xl)]">
-              <span className="inline-flex h-14 w-14 items-center justify-center bg-[color:var(--success-bg)] text-[color:var(--success)]" aria-hidden="true">
-                <CheckCircle2 size={30} />
-              </span>
-              <p className="eyebrow mt-[var(--space-m)]">Booking diterima</p>
+              <p className="eyebrow">Booking diterima</p>
               <h1 ref={resultHeadingRef} tabIndex={-1} className="display-xl mt-[var(--space-s)] outline-none">
                 Booking <span className="text-accent-text">terkonfirmasi.</span>
               </h1>
