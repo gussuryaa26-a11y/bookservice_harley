@@ -1051,8 +1051,6 @@ svg {
   --lt-glow: rgba(240, 90, 40, 0.28);
   --lt-logo-glow: rgba(240, 90, 40, 0.42);
   --lt-border: rgba(255, 255, 255, 0.1);
-  --lt-success: #4cc38a;
-  --lt-success-bg: rgba(76, 195, 138, 0.16);
   --lt-accepted-flash: rgba(255, 255, 255, 0.55);
   background:
     radial-gradient(circle at 50% 34%, rgba(240, 90, 40, 0.07), transparent 46%),
@@ -1073,8 +1071,6 @@ svg {
   --lt-glow: rgba(240, 90, 40, 0.16);
   --lt-logo-glow: rgba(240, 90, 40, 0.22);
   --lt-border: rgba(20, 20, 20, 0.12);
-  --lt-success: #1f7a4d;
-  --lt-success-bg: rgba(31, 122, 77, 0.12);
   --lt-accepted-flash: rgba(255, 255, 255, 0.75);
   background:
     radial-gradient(circle at 50% 34%, rgba(240, 90, 40, 0.08), transparent 48%),
@@ -1143,13 +1139,14 @@ svg {
 }
 
 .lt-track.is-accepted {
-  border-color: var(--lt-success);
-  box-shadow: 0 0 0 3px var(--lt-success-bg), 0 0 20px var(--lt-success-bg);
+  border-color: var(--lt-bar-b);
+  box-shadow: 0 0 0 3px var(--lt-glow), 0 0 20px var(--lt-glow);
   animation: lt-accepted-flash 320ms ease-out;
 }
 
 .lt-track.is-accepted .lt-fill {
-  background: linear-gradient(90deg, var(--lt-bar-a), var(--lt-bar-b), var(--lt-success));
+  background: linear-gradient(90deg, var(--lt-bar-a), var(--lt-bar-b));
+  box-shadow: 0 0 16px var(--lt-logo-glow);
 }
 
 .lt-status {
@@ -1157,8 +1154,8 @@ svg {
 }
 
 .lt-check {
-  background: var(--lt-success-bg);
-  color: var(--lt-success);
+  background: var(--lt-glow);
+  color: var(--lt-bar-b);
   animation: lt-check-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -1199,7 +1196,7 @@ svg {
     box-shadow: 0 0 0 0 var(--lt-accepted-flash);
   }
   100% {
-    box-shadow: 0 0 0 6px transparent, 0 0 20px var(--lt-success-bg);
+    box-shadow: 0 0 0 6px transparent, 0 0 20px var(--lt-glow);
   }
 }
 
