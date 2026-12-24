@@ -45,7 +45,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   return NextResponse.json({ motorcycle });
 }
 
-/** DELETE /api/motorcycles/:id — hanya pemilik dan bila belum punya riwayat booking. */
+/** DELETE /api/motorcycles/:id — hapus permanen motor milik rider beserta seluruh riwayat booking-nya. */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const rider = await getRiderSession();
@@ -59,13 +59,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (rider.name !== existing.ownerName) {
     return jsonError("Anda tidak dapat menghapus motor milik rider lain.", 403);
   }
-  if (existing._count.bookings > 0) {
-    return jsonError(
-      "Motor ini sudah memiliki booking sehingga tidak dapat dihapus. Hapus booking terkait terlebih dahulu bila memang diperlukan.",
-      409,
-    );
-  }
 
-  await prisma.motorcycle.delete({ where: { id } });
-  return NextResponse.json({ ok: true });
+  const deletedBookings = existing._count.bookings;
+  await prisma.$transaction([
+    prisma.booking.deleteMany({ where: { motorcycleId: id } }),
+    prisma.motorcycle.delete({ where: { id } }),
+  ]);
+  return NextResponse.json({ ok: true, deletedBookings });
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import Link from "next/link";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   Bike,
   CalendarCheck,
@@ -480,7 +481,12 @@ function GarageContent() {
         closeDeleteDialog();
         return;
       }
-      toast(`${deleteTarget.model} dihapus dari garasi.`, "success");
+      toast(
+        data.deletedBookings > 0
+          ? `${deleteTarget.model} dihapus permanen beserta ${data.deletedBookings} riwayat booking.`
+          : `${deleteTarget.model} dihapus permanen dari garasi.`,
+        "success",
+      );
       if (editingId === deleteTarget.id) cancelEdit();
       closeDeleteDialog();
       await load();
@@ -1006,23 +1012,38 @@ function GarageContent() {
         <div className="hazard" aria-hidden="true" />
         <div className="p-[var(--space-l)]">
           <h2 id="delete-title" className="font-display text-[length:var(--step-3)] font-extrabold uppercase leading-none">
-            Hapus motor dari garasi?
+            Hapus permanen motor?
           </h2>
           <p className="mt-[var(--space-s)] text-ink-2">
             <strong className="text-ink">
               {deleteTarget?.model} {deleteTarget?.year}
               {deleteTarget?.plateNumber ? ` (${deleteTarget.plateNumber})` : ""}
             </strong>{" "}
-            akan dihapus dari garasi Anda. Tindakan ini tidak dapat dibatalkan. Motor yang sudah memiliki booking tidak dapat
-            dihapus.
+            akan dihapus permanen dari garasi Anda. Tindakan ini tidak dapat dibatalkan.
           </p>
+          {(deleteTarget?.totalBookings ?? 0) > 0 ? (
+            <p
+              className="mt-[var(--space-s)] flex items-start gap-2 border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-s)] text-[length:var(--step--1)] text-[color:var(--danger-text)]"
+              role="alert"
+            >
+              <AlertTriangle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Jika dihapus, seluruh riwayat servis dan {deleteTarget?.totalBookings} booking terkait motor ini akan hilang permanen</strong> —
+                termasuk booking yang sedang aktif atau sudah selesai. Riwayat servis tidak dapat dikembalikan.
+              </span>
+            </p>
+          ) : (
+            <p className="mt-[var(--space-s)] text-[length:var(--step--1)] text-ink-3">
+              Motor ini belum memiliki riwayat servis. Data motor akan hilang permanen.
+            </p>
+          )}
           <div className="mt-[var(--space-l)] flex flex-col-reverse gap-[var(--space-xs)] sm:flex-row sm:justify-end">
             <button type="button" onClick={closeDeleteDialog} className="btn btn-secondary" autoFocus disabled={deleting}>
               Batal, simpan motor
             </button>
             <button type="button" onClick={() => void confirmDelete()} className="btn btn-danger" disabled={deleting} aria-busy={deleting}>
               {deleting ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
-              {deleting ? "Menghapus…" : "Hapus motor"}
+              {deleting ? "Menghapus…" : (deleteTarget?.totalBookings ?? 0) > 0 ? "Ya, hapus permanen & riwayat" : "Ya, hapus permanen"}
             </button>
           </div>
         </div>

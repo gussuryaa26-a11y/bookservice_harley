@@ -50,6 +50,7 @@ export async function GET() {
             }
           : null,
         activeBookings: active.length,
+        totalBookings: moto.bookings.length,
         nextBooking: active[0]
           ? {
               id: active[0].id,

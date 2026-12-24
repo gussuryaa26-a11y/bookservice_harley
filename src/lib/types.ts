@@ -21,6 +21,7 @@ export interface MotorcycleSummary {
   ownerName: string;
   createdAt: string | Date;
   activeBookings: number;
+  totalBookings: number;
   nextBooking: {
     id: string;
     code: string;
