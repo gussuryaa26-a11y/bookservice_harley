@@ -64,10 +64,11 @@ const adminHeaders = (dealerId) => ({ "x-admin-pin": PIN, "x-dealer-id": dealerI
 const patchAsAdmin = (id, dealerId, body) => api(`/api/bookings/${id}`, { method: "PATCH", headers: adminHeaders(dealerId), body });
 
 async function createTestMoto(suffix) {
-  const vin = `1HD1ZZZ19NB${String(suffix).padStart(6, "0")}`.slice(0, 17);
+  const vin = `1HD1KBM19NB${String(suffix).padStart(6, "0")}`.slice(0, 17);
   const plate = `Z ${String(suffix).padStart(4, "0")} TST`;
-  const res = await api("/api/motorcycles", { method: "POST", body: { vin, plateNumber: plate, model: "Test Bike", year: 2023, mileage: 1000, sourceType: "ATP" } });
+  const res = await api("/api/motorcycles", { method: "POST", body: { vin, plateNumber: plate, model: "Model Isian Manual", year: 2023, mileage: 1000, sourceType: "ATP" } });
   assert(res.status === 201, `gagal membuat motor uji: ${res.status} ${JSON.stringify(res.json)}`);
+  assert(res.json.motorcycle.model === "Street Glide", `model harus teridentifikasi dari VIN, dapat ${res.json.motorcycle.model}`);
   return { motorcycleId: res.json.motorcycle.id, vin, plate };
 }
 
@@ -163,9 +164,11 @@ async function main() {
     assert(invalid.status === 422 && invalid.json.errors.vin, "VIN pendek harus 422");
     const dupVin = await api("/api/motorcycles", { method: "POST", body: { vin: motos[0].vin.toLowerCase(), plateNumber: "Z 9999 DUP", model: "Test", year: 2023, mileage: 0, sourceType: "ATP" } });
     assert(dupVin.status === 409 && dupVin.json.errors.vin, "VIN duplikat harus 409");
-    const dupPlate = await api("/api/motorcycles", { method: "POST", body: { vin: `1HD1ZZZ19NB${stamp}`.slice(0, 17), plateNumber: motos[0].plate.toLowerCase(), model: "Test", year: 2023, mileage: 0, sourceType: "ATP" } });
+    const dupPlate = await api("/api/motorcycles", { method: "POST", body: { vin: `1HD1KBM19NB${stamp}`, plateNumber: motos[0].plate.toLowerCase(), model: "Test", year: 2023, mileage: 0, sourceType: "ATP" } });
     assert(dupPlate.status === 409 && dupPlate.json.errors.plateNumber, "plat duplikat harus 409");
-    assert((await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1ZZZ19NB111111", model: "Test", year: 2023, mileage: 0, sourceType: "LAIN" } })).status === 422, "sourceType salah harus 422");
+    assert((await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1KBM19NB111111", year: 2023, mileage: 0, sourceType: "LAIN" } })).status === 422, "sourceType salah harus 422");
+    const unknownVin = await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1ZZZ19NB111111", model: "Isian Manual", year: 2023, mileage: 0, sourceType: "ATP" } });
+    assert(unknownVin.status === 422 && unknownVin.json.errors.vin, "VIN di luar katalog harus 422 dan tidak bisa diisi model manual");
   });
 
   await test("Admin: PIN, scoping dealer, KPI dashboard 5 status tanpa approval/teknisi", async () => {

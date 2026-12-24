@@ -44,7 +44,7 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 
 ### Dashboard Rider
 - **Ringkasan** (`/rider`) — jumlah motor, booking aktif, menunggu konfirmasi, sedang dikerjakan; daftar booking berjalan; snapshot garasi.
-- **Garasi VIN** (`/garasi`) — tambah/edit/hapus motor, validasi VIN 17 karakter & keunikan VIN/plat, ATP/IU, auto-lookup VIN tanpa riwayat.
+- **Garasi VIN** (`/garasi`) — tambah/edit/hapus motor, validasi VIN 17 karakter & keunikan VIN/plat, ATP/IU, auto-lookup VIN tanpa riwayat. **Model motor teridentifikasi otomatis dari VIN** (field model read-only, tidak dapat diisi manual; VIN di luar katalog ditolak dengan pesan jelas). Server juga selalu menurunkan model dari VIN sehingga tidak dapat dimanipulasi lewat API.
 - **Booking Servis** (`/booking`) — wizard 3 langkah:
   1. Pilih motor & dealer di **peta interaktif** (atau daftar di bawah peta). Peta otomatis zoom ke kota tempat tinggal rider; rekomendasi **per pulau** (hanya dealer satu pulau, maks. 3 terdekat ditandai ★); dealer luar pulau tampil di bawah pemisah “Di luar Pulau … · bukan rekomendasi”.
   2. Pilih paket servis (harga paket tetap), tanggal, dan slot jam.
@@ -164,7 +164,7 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 ```text
 prisma/            schema.prisma (Dealer, Rider, ServiceType, Motorcycle, Booking)
                    seed.ts
-scripts/           smoke-test.mjs (12 skenario) · ui-check.mjs (10 alur + screenshot)
+scripts/           smoke-test.mjs (12 skenario) · ui-check.mjs (11 alur + screenshot)
 src/app/           masuk, rider, garasi, booking, dealer, admin, admin/antrean, admin/order/[id], api/*
 src/components/    app-shell, admin-queue, booking-card, providers, role-gate, status-badge, theme-toggle
 src/lib/           auth, password, availability (bay), bookings, constants, home-areas, geo, http, prisma, types

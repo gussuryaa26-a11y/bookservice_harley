@@ -83,6 +83,6 @@ export async function POST(request: Request) {
       color: "",
       sourceType: "ATP",
     },
-    message: "VIN belum ada di katalog simulasi. Lengkapi model dan tahun motor secara manual.",
+    message: "VIN belum ada di katalog Harley-Davidson. Model motor tidak dapat diidentifikasi; periksa kembali VIN Anda.",
   });
 }

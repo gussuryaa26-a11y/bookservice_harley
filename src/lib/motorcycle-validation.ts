@@ -1,4 +1,4 @@
-import { normalizePlate, normalizeVin, PLATE_REGEX, SOURCE_TYPES, VIN_REGEX } from "@/lib/constants";
+import { decodeVinPrefix, normalizePlate, normalizeVin, PLATE_REGEX, SOURCE_TYPES, VIN_REGEX } from "@/lib/constants";
 
 export interface MotorcycleInput {
   riderName?: string;
@@ -15,7 +15,9 @@ export function validateMotorcycleInput(input: MotorcycleInput) {
   const errors: Record<string, string> = {};
   const vin = normalizeVin(String(input.vin ?? ""));
   const plateNumber = normalizePlate(String(input.plateNumber ?? ""));
-  const model = String(input.model ?? "").trim();
+  // Model selalu diidentifikasi otomatis dari VIN (tidak dapat diisi manual).
+  const decoded = VIN_REGEX.test(vin) ? decodeVinPrefix(vin) : null;
+  const model = decoded?.model ?? "";
   const year = Number(input.year);
   const mileage = Number(input.mileage ?? 0);
   const sourceType = String(input.sourceType ?? "ATP").trim().toUpperCase();
@@ -27,8 +29,8 @@ export function validateMotorcycleInput(input: MotorcycleInput) {
   if (plateNumber && !PLATE_REGEX.test(plateNumber)) {
     errors.plateNumber = "Nomor polisi 3–12 karakter, hanya huruf, angka, dan spasi.";
   }
-  if (model.length < 2) {
-    errors.model = "Nama model minimal 2 karakter.";
+  if (VIN_REGEX.test(vin) && !decoded) {
+    errors.vin = "VIN belum ada di katalog Harley-Davidson, sehingga model motor tidak dapat diidentifikasi.";
   }
   if (!Number.isInteger(year) || year < 1903 || year > maxYear) {
     errors.year = `Tahun motor harus antara 1903 dan ${maxYear}.`;

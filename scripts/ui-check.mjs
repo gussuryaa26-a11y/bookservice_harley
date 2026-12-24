@@ -87,6 +87,18 @@ await run("Login rider demo Raka (email + password) → /rider dengan sidebar", 
   await shot(page, "sys-rider-dashboard.png");
 });
 
+await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat diisi manual", async () => {
+  await page.locator("#app-sidebar").getByRole("link", { name: "Garasi VIN", exact: true }).click();
+  await page.waitForURL("**/garasi");
+  await page.getByRole("heading", { name: /garasi anda/i }).waitFor();
+  await page.fill("#vin", "1HD1GXM16NB677889");
+  await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
+  const isReadOnly = await page.locator("#model").evaluate((el) => el.readOnly === true);
+  if (!isReadOnly) throw new Error("Input model harus read-only");
+  await page.waitForTimeout(900);
+  await shot(page, "sys-garasi-auto-model.png");
+});
+
 await run("Sidebar rider → Booking Saya", async () => {
   await page.locator("#app-sidebar").getByRole("link", { name: "Booking Saya", exact: true }).click();
   await page.waitForURL("**/rider/booking");

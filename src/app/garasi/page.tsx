@@ -21,6 +21,7 @@ import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession, useToast } from "@/components/providers";
 import {
+  decodeVinPrefix,
   formatDateShort,
   formatNumber,
   normalizePlate,
@@ -76,6 +77,7 @@ function GarageContent() {
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [originalVin, setOriginalVin] = useState<string>("");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [lookup, setLookup] = useState<LookupState>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
@@ -86,6 +88,7 @@ function GarageContent() {
   const [deleting, setDeleting] = useState(false);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const lookupSeqRef = useRef(0);
 
   const load = useCallback(async () => {
     if (!riderName) return;
@@ -125,6 +128,7 @@ function GarageContent() {
 
   const startEdit = (moto: ExistingMotorcycle) => {
     setEditingId(moto.id);
+    setOriginalVin(moto.vin);
     setForm({
       vin: moto.vin,
       plateNumber: moto.plateNumber ?? "",
@@ -142,6 +146,9 @@ function GarageContent() {
 
   const cancelEdit = () => {
     setEditingId(null);
+    setOriginalVin("");
+    lookupSeqRef.current += 1;
+    setLookupBusy(false);
     setForm(EMPTY_FORM);
     setFormErrors({});
     setLookup(null);
@@ -158,22 +165,27 @@ function GarageContent() {
     });
   };
 
-  const handleLookup = async () => {
-    setLookupError("");
-    const vin = normalizeVin(form.vin);
-    const plateNumber = normalizePlate(form.plateNumber);
+  const handleLookup = async (options?: { vin?: string; plateNumber?: string; auto?: boolean }) => {
+    const vin = normalizeVin(options?.vin ?? form.vin);
+    const plateNumber = normalizePlate(options?.plateNumber ?? form.plateNumber);
+    if (!options?.auto) setLookupError("");
     if (!vin && !plateNumber) {
-      setFormErrors((prev) => ({ ...prev, vin: "Masukkan VIN atau nomor polisi untuk mencari data motor." }));
-      document.getElementById("vin")?.focus();
+      if (!options?.auto) {
+        setFormErrors((prev) => ({ ...prev, vin: "Masukkan VIN atau nomor polisi untuk mencari data motor." }));
+        document.getElementById("vin")?.focus();
+      }
       return;
     }
     if (vin && !VIN_REGEX.test(vin)) {
-      setFormErrors((prev) => ({ ...prev, vin: "VIN harus tepat 17 karakter huruf kapital dan angka." }));
-      document.getElementById("vin")?.focus();
+      if (!options?.auto) {
+        setFormErrors((prev) => ({ ...prev, vin: "VIN harus tepat 17 karakter huruf kapital dan angka." }));
+        document.getElementById("vin")?.focus();
+      }
       return;
     }
+    const seq = ++lookupSeqRef.current;
     setLookupBusy(true);
-    setLookup(null);
+    if (!options?.auto) setLookup(null);
     try {
       const res = await fetch("/api/motorcycles/lookup", {
         method: "POST",
@@ -181,11 +193,16 @@ function GarageContent() {
         body: JSON.stringify({ vin, plateNumber }),
       });
       const data = await res.json();
+      if (seq !== lookupSeqRef.current) return;
       if (!res.ok) {
         setLookupError(data.error || "Data motor belum bisa dicek. Coba lagi.");
         return;
       }
       if (data.source === "database") {
+        if (editingId && data.motorcycle.id === editingId) {
+          setLookup(null);
+          return;
+        }
         setLookup({ source: "database", motorcycle: data.motorcycle });
         return;
       }
@@ -193,7 +210,7 @@ function GarageContent() {
       setForm((prev) => ({
         ...prev,
         vin: vin || prev.vin,
-        model: decoded.model || prev.model,
+        model: decoded.model || "",
         year: decoded.year ? String(decoded.year) : prev.year,
         color: decoded.color || prev.color,
         sourceType: decoded.sourceType === "IU" ? "IU" : prev.sourceType,
@@ -202,15 +219,49 @@ function GarageContent() {
         source: data.source,
         message:
           data.source === "vin_decoder"
-            ? "Model dan tahun terisi otomatis dari katalog VIN. Periksa kembali sebelum menyimpan."
-            : data.message || "VIN belum ada di katalog. Lengkapi model dan tahun secara manual.",
+            ? "Model dan tahun teridentifikasi otomatis dari VIN."
+            : data.message || "VIN belum ada di katalog Harley-Davidson. Model motor tidak dapat diidentifikasi.",
       });
     } catch {
+      if (seq !== lookupSeqRef.current) return;
       setLookupError("Server tidak dapat dihubungi. Periksa koneksi Anda lalu coba lagi.");
     } finally {
-      setLookupBusy(false);
+      if (seq === lookupSeqRef.current) setLookupBusy(false);
     }
   };
+
+  // Identifikasi otomatis saat VIN sudah lengkap 17 karakter (dengan jeda singkat agar tidak memanggil server tiap ketikan).
+  useEffect(() => {
+    const vin = normalizeVin(form.vin);
+    if (editingId && vin === originalVin) {
+      const original = decodeVinPrefix(vin);
+      if (original) setForm((prev) => (prev.model === original.model ? prev : { ...prev, model: original.model }));
+      return;
+    }
+    if (!VIN_REGEX.test(vin)) return;
+
+    const decoded = decodeVinPrefix(vin);
+    setLookup(null);
+    setLookupError("");
+    setForm((prev) => ({
+      ...prev,
+      model: decoded?.model ?? "",
+      year: decoded ? String(decoded.year) : prev.year,
+    }));
+    setFormErrors((prev) => {
+      if (!prev.vin && !prev.model) return prev;
+      const next = { ...prev };
+      delete next.vin;
+      delete next.model;
+      return next;
+    });
+
+    const timer = window.setTimeout(() => {
+      void handleLookup({ vin, auto: true });
+    }, 450);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.vin, editingId, originalVin]);
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
@@ -224,7 +275,9 @@ function GarageContent() {
     if (plate && (plate.length < 3 || plate.length > 12 || !/^[A-Z0-9 ]+$/.test(plate))) {
       errors.plateNumber = "Nomor polisi 3–12 karakter, hanya huruf, angka, dan spasi.";
     }
-    if (form.model.trim().length < 2) errors.model = "Nama model minimal 2 karakter.";
+    if (VIN_REGEX.test(vin) && !decodeVinPrefix(vin)) {
+      errors.vin = "VIN belum ada di katalog Harley-Davidson, sehingga model motor tidak dapat diidentifikasi.";
+    }
     if (!Number.isInteger(year) || year < 1903 || year > maxYear) errors.year = `Tahun harus antara 1903 dan ${maxYear}.`;
     if (!Number.isInteger(mileage) || mileage < 0 || mileage > 2000000) {
       errors.mileage = "Kilometer harus angka bulat 0–2.000.000.";
@@ -243,11 +296,12 @@ function GarageContent() {
     if (!validateForm()) return;
     setSaving(true);
     try {
+      const cleanVin = normalizeVin(form.vin);
       const payload = {
         riderName,
-        vin: normalizeVin(form.vin),
+        vin: cleanVin,
         plateNumber: normalizePlate(form.plateNumber),
-        model: form.model.trim(),
+        model: decodeVinPrefix(cleanVin)?.model ?? "",
         year: Number(form.year),
         mileage: Number(form.mileage),
         color: form.color.trim(),
@@ -490,7 +544,19 @@ function GarageContent() {
                   className="input font-mono uppercase tracking-[0.04em]"
                   placeholder="1HD1KBM13PB612345"
                   value={form.vin}
-                  onChange={(event) => updateField("vin", event.target.value.toUpperCase())}
+                  onChange={(event) => {
+                    const nextVin = event.target.value.toUpperCase();
+                    updateField("vin", nextVin);
+                    const normalized = normalizeVin(nextVin);
+                    if (editingId && normalized === originalVin) return;
+                    if (!VIN_REGEX.test(normalized)) {
+                      lookupSeqRef.current += 1;
+                      setLookupBusy(false);
+                      setLookup(null);
+                      setLookupError("");
+                      setForm((prev) => (prev.model ? { ...prev, model: "" } : prev));
+                    }
+                  }}
                   onBlur={(event) => updateField("vin", normalizeVin(event.target.value))}
                   aria-invalid={formErrors.vin ? "true" : undefined}
                   aria-describedby={inputDescribedBy("vin", "vin-hint")}
@@ -542,7 +608,7 @@ function GarageContent() {
                 disabled={lookupBusy || saving}
               >
                 {lookupBusy ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <ScanLine size={17} aria-hidden="true" />}
-                {lookupBusy ? "Mencari data…" : "Cek data motor (VIN / plat)"}
+                {lookupBusy ? "Mengidentifikasi VIN…" : "Cek ulang data motor (VIN / plat)"}
               </button>
 
               {lookupError && (
@@ -599,20 +665,24 @@ function GarageContent() {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="model">Model motor</label>
+                    <label htmlFor="model">
+                      Model motor <span className="optional">(otomatis dari VIN)</span>
+                    </label>
                     <input
                       id="model"
                       name="model"
                       type="text"
-                      autoComplete="off"
-                      className="input"
-                      placeholder="Street Glide"
+                      className="input cursor-not-allowed bg-base text-ink-2"
+                      placeholder="Teridentifikasi otomatis saat VIN lengkap"
                       value={form.model}
-                      onChange={(event) => updateField("model", event.target.value)}
-                      aria-invalid={formErrors.model ? "true" : undefined}
-                      aria-describedby={inputDescribedBy("model")}
+                      readOnly
+                      aria-readonly="true"
+                      aria-describedby={inputDescribedBy("model", "model-hint")}
                       disabled={saving}
                     />
+                    <p id="model-hint" className="field-hint">
+                      Model diidentifikasi otomatis dari 17 karakter VIN dan tidak dapat diisi manual.
+                    </p>
                     {formErrors.model && (
                       <p id="model-error" className="field-error" role="alert">
                         <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {formErrors.model}
