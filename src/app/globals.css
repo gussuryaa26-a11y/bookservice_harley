@@ -1039,6 +1039,181 @@ svg {
 
 /* ---------- Reduced motion ---------- */
 
+/* ---------- Login transition overlay ---------- */
+.login-transition-overlay {
+  --lt-bg: #0a0a0a;
+  --lt-bg-2: #111111;
+  --lt-text: #f4f0e8;
+  --lt-muted: #9c958b;
+  --lt-track: rgba(255, 255, 255, 0.1);
+  --lt-bar-a: #f05a28;
+  --lt-bar-b: #ff6600;
+  --lt-glow: rgba(240, 90, 40, 0.28);
+  --lt-logo-glow: rgba(240, 90, 40, 0.42);
+  --lt-border: rgba(255, 255, 255, 0.1);
+  --lt-success: #4cc38a;
+  --lt-success-bg: rgba(76, 195, 138, 0.16);
+  --lt-accepted-flash: rgba(255, 255, 255, 0.55);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(240, 90, 40, 0.07), transparent 46%),
+    radial-gradient(circle at 50% 100%, rgba(255, 255, 255, 0.035), transparent 55%),
+    linear-gradient(180deg, var(--lt-bg) 0%, var(--lt-bg-2) 100%);
+  color: var(--lt-text);
+  animation: lt-overlay-enter 280ms ease-out both;
+}
+
+.login-transition-overlay[data-theme="light"] {
+  --lt-bg: #faf8f4;
+  --lt-bg-2: #f3efe8;
+  --lt-text: #141414;
+  --lt-muted: #69635b;
+  --lt-track: #e8e3da;
+  --lt-bar-a: #d94e1f;
+  --lt-bar-b: #f05a28;
+  --lt-glow: rgba(240, 90, 40, 0.16);
+  --lt-logo-glow: rgba(240, 90, 40, 0.22);
+  --lt-border: rgba(20, 20, 20, 0.12);
+  --lt-success: #1f7a4d;
+  --lt-success-bg: rgba(31, 122, 77, 0.12);
+  --lt-accepted-flash: rgba(255, 255, 255, 0.75);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(240, 90, 40, 0.08), transparent 48%),
+    linear-gradient(180deg, var(--lt-bg) 0%, var(--lt-bg-2) 100%);
+}
+
+.login-transition-overlay.is-leaving {
+  animation: lt-overlay-leave 400ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+.lt-glow {
+  background: radial-gradient(circle at 50% 38%, var(--lt-glow), transparent 56%);
+}
+
+.lt-logo-wrap {
+  min-height: 72px;
+}
+
+.lt-logo-glow {
+  background: radial-gradient(ellipse at center, var(--lt-logo-glow), transparent 68%);
+  filter: blur(26px);
+  transform: scale(1.35);
+  animation: lt-logo-pulse 1.9s ease-in-out infinite;
+}
+
+.lt-logo-img {
+  object-fit: contain;
+  filter: drop-shadow(0 0 14px var(--lt-glow));
+}
+
+.login-transition-overlay[data-theme="light"] .lt-logo-img {
+  filter: brightness(0) drop-shadow(0 2px 10px var(--lt-logo-glow));
+}
+
+.lt-logo-fallback {
+  color: var(--lt-text);
+  filter: drop-shadow(0 0 14px var(--lt-glow));
+}
+
+.lt-fallback-stroke {
+  stroke: var(--lt-bar-b);
+}
+
+.lt-brand {
+  color: var(--lt-muted);
+}
+
+.lt-brand-accent {
+  color: var(--lt-bar-b);
+}
+
+.lt-counter {
+  color: var(--lt-text);
+}
+
+.lt-track {
+  background: var(--lt-track);
+  border: 1px solid var(--lt-border);
+  transition: box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.lt-fill {
+  background: linear-gradient(90deg, var(--lt-bar-a), var(--lt-bar-b));
+  box-shadow: 0 0 12px var(--lt-glow);
+}
+
+.lt-track.is-accepted {
+  border-color: var(--lt-success);
+  box-shadow: 0 0 0 3px var(--lt-success-bg), 0 0 20px var(--lt-success-bg);
+  animation: lt-accepted-flash 320ms ease-out;
+}
+
+.lt-track.is-accepted .lt-fill {
+  background: linear-gradient(90deg, var(--lt-bar-a), var(--lt-bar-b), var(--lt-success));
+}
+
+.lt-status {
+  color: var(--lt-muted);
+}
+
+.lt-check {
+  background: var(--lt-success-bg);
+  color: var(--lt-success);
+  animation: lt-check-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes lt-overlay-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lt-overlay-leave {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+}
+
+@keyframes lt-logo-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1.25);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.55);
+  }
+}
+
+@keyframes lt-accepted-flash {
+  0% {
+    box-shadow: 0 0 0 0 var(--lt-accepted-flash);
+  }
+  100% {
+    box-shadow: 0 0 0 6px transparent, 0 0 20px var(--lt-success-bg);
+  }
+}
+
+@keyframes lt-check-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1051,5 +1226,14 @@ svg {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .login-transition-overlay {
+    animation: none;
+  }
+
+  .lt-logo-glow {
+    animation: none;
+    opacity: 0.7;
   }
 }

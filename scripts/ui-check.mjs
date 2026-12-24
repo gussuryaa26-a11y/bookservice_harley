@@ -80,6 +80,16 @@ await run("Login rider demo Raka (email + password) → /rider dengan sidebar", 
   if (emailValue) throw new Error("Form email harus kosong sebelum akun demo dipilih");
   await page.getByRole("button", { name: /raka@hdservice\.id/i }).click();
   await page.getByRole("button", { name: /masuk ke workspace rider/i }).click();
+  const overlay = page.locator(".login-transition-overlay");
+  await overlay.waitFor({ timeout: 10000 });
+  const overlayStyle = await overlay.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { position: s.position, zIndex: s.zIndex, bodyOverflow: getComputedStyle(document.body).overflow };
+  });
+  if (overlayStyle.position !== "fixed" || overlayStyle.zIndex !== "50") throw new Error(`Overlay tidak fixed z-50: ${JSON.stringify(overlayStyle)}`);
+  if (overlayStyle.bodyOverflow !== "hidden") throw new Error(`Scroll tidak terkunci saat overlay aktif: ${overlayStyle.bodyOverflow}`);
+  await page.waitForTimeout(700);
+  await shot(page, "sys-login-transition-dark.png");
   await page.waitForURL("**/rider");
   await page.getByRole("heading", { name: /selamat datang, raka/i }).waitFor();
   await page.getByRole("navigation", { name: "Navigasi workspace" }).waitFor();
@@ -321,6 +331,12 @@ await run("Login admin mobile (terang) + buka drawer navigasi", async () => {
   await mobile.page.locator("#admin-dealer").selectOption("indomobil-jakarta");
   await mobile.page.fill("#admin-pin", "1234");
   await mobile.page.getByRole("button", { name: /masuk ke dashboard dealer/i }).click();
+  const mobileOverlay = mobile.page.locator(".login-transition-overlay");
+  await mobileOverlay.waitFor({ timeout: 10000 });
+  const lightBg = await mobileOverlay.evaluate((el) => getComputedStyle(el).getPropertyValue("--lt-bg").trim());
+  if (lightBg.toLowerCase() !== "#faf8f4") throw new Error(`Overlay light mode memakai token salah: ${lightBg}`);
+  await mobile.page.waitForTimeout(600);
+  await shot(mobile.page, "sys-login-transition-light-mobile.png");
   await mobile.page.waitForURL("**/admin");
   await mobile.page.waitForTimeout(800);
   await shot(mobile.page, "sys-admin-mobile.png");

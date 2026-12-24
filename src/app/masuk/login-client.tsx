@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useSession, useToast } from "@/components/providers";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LoginTransitionOverlay } from "@/components/login-transition-overlay";
 import { useFormDraft } from "@/lib/use-form-draft";
 
 interface DealerOption {
@@ -52,6 +53,11 @@ export function LoginClient() {
 
   const [dealerRole, setDealerRole] = useState<"rider" | "admin">(roleParam);
   const [riderMode, setRiderMode] = useState<"login" | "register">(modeParam === "daftar" ? "register" : "login");
+  const [transitionTarget, setTransitionTarget] = useState<string | null>(null);
+  const beginTransition = (target: string) => {
+    router.prefetch(target);
+    setTransitionTarget(target);
+  };
   useEffect(() => {
     setDealerRole(roleParam);
   }, [roleParam]);
@@ -214,8 +220,8 @@ export function LoginClient() {
     setRegFieldErrors({});
     setRegBusy(true);
     const result = await registerRider({ name, email: cleanEmail, phone: phone || undefined, password: regPassword });
-    setRegBusy(false);
     if (!result.ok) {
+      setRegBusy(false);
       const message = result.error || "Pendaftaran belum berhasil.";
       if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
         setRegFieldErrors(result.fieldErrors);
@@ -226,7 +232,7 @@ export function LoginClient() {
     }
     clearRiderRegisterDraft();
     toast(`Akun berhasil dibuat. Selamat datang, ${name.split(" ")[0]}!`, "success");
-    router.push(safeNext(nextParam, "rider"));
+    beginTransition(safeNext(nextParam, "rider"));
   };
 
   const handleRiderSubmit = async (event: FormEvent) => {
@@ -247,8 +253,8 @@ export function LoginClient() {
     setRiderFieldErrors({});
     setRiderBusy(true);
     const result = await loginRider(cleanEmail, password);
-    setRiderBusy(false);
     if (!result.ok) {
+      setRiderBusy(false);
       const message = result.error || "Email atau password salah.";
       if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) setRiderFieldErrors(result.fieldErrors);
       else setRiderError(message);
@@ -259,7 +265,7 @@ export function LoginClient() {
     }
     clearRiderLoginDraft();
     toast("Berhasil masuk. Workspace rider siap digunakan.", "success");
-    router.push(safeNext(nextParam, "rider"));
+    beginTransition(safeNext(nextParam, "rider"));
   };
 
   const handleAdminSubmit = async (event: FormEvent) => {
@@ -296,7 +302,7 @@ export function LoginClient() {
       loginAdmin(data.dealer.id, data.dealer.name, data.dealer.timezone ?? null);
       clearAdminDraft();
       toast(`Masuk sebagai Admin ${data.dealer.shortName}.`, "success");
-      router.push(safeNext(nextParam, "admin"));
+      beginTransition(safeNext(nextParam, "admin"));
     } catch {
       setAdminError("Server tidak dapat dihubungi. Periksa koneksi Anda lalu coba lagi.");
     } finally {
@@ -706,6 +712,10 @@ export function LoginClient() {
           </div>
         </footer>
       </section>
+
+      {transitionTarget && (
+        <LoginTransitionOverlay onComplete={() => router.replace(transitionTarget)} />
+      )}
     </div>
   );
 }
