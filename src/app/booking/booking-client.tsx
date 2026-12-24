@@ -162,7 +162,9 @@ function BookingWizard() {
   const [step, setStep] = useState(1);
   const [motorcycleId, setMotorcycleId] = useState("");
   const [motorMenuOpen, setMotorMenuOpen] = useState(false);
+  const [serviceMenuOpen, setServiceMenuOpen] = useState(false);
   const motorDropdownRef = useRef<HTMLDivElement>(null);
+  const serviceDropdownRef = useRef<HTMLDivElement>(null);
   const [dealerId, setDealerId] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [date, setDate] = useState(today);
@@ -268,6 +270,22 @@ function BookingWizard() {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [motorMenuOpen]);
+
+  useEffect(() => {
+    if (!serviceMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (serviceDropdownRef.current && !serviceDropdownRef.current.contains(event.target as Node)) setServiceMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setServiceMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [serviceMenuOpen]);
 
   const { sameIslandDealers, otherIslandDealers } = useMemo(() => {
     if (!home || !home.island) return { sameIslandDealers: [] as DealerListItem[], otherIslandDealers: dealers };
@@ -964,29 +982,115 @@ function BookingWizard() {
                 <div className="mt-[var(--space-l)] flex flex-col gap-[var(--space-xl)]">
                   <fieldset>
                     <legend className="field-label mb-[var(--space-xs)]">1. Paket servis</legend>
-                    <div className="flex flex-col gap-[var(--space-xs)]">
-                      {services.map((service) => {
-                        const selected = serviceId === service.id;
-                        const Icon = SERVICE_ICONS[service.icon] ?? Wrench;
-                        return (
-                          <label key={service.id} className="option-card items-start" data-selected={selected}>
-                            <input type="radio" name="serviceId" value={service.id} checked={selected} onChange={() => { setServiceId(service.id); setSubmitError(""); }} />
-                            <span className="radio-dot" aria-hidden="true" />
-                            <span className="min-w-0 flex-1">
-                              <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
-                                <Icon size={18} className="text-accent-text" aria-hidden="true" />
-                                <span className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">{service.name}</span>
-                                {service.isPopular && <span className="tag border-accent text-accent-text">Paling dipilih</span>}
+                    <div ref={serviceDropdownRef} className="relative">
+                      <button
+                        type="button"
+                        id="service-select-trigger"
+                        onClick={() => setServiceMenuOpen((open) => !open)}
+                        aria-haspopup="listbox"
+                        aria-expanded={serviceMenuOpen}
+                        aria-controls="service-listbox"
+                        className={`flex w-full items-start gap-[var(--space-s)] border bg-surface p-[var(--space-s)] text-left transition-[border-color,box-shadow] hover:border-accent focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus)] ${
+                          serviceMenuOpen ? "border-accent shadow-[inset_3px_0_0_var(--accent)]" : "border-line-strong"
+                        }`}
+                        style={{ borderRadius: "var(--radius-control)" }}
+                      >
+                        {(() => {
+                          const SelectedIcon = selectedService ? (SERVICE_ICONS[selectedService.icon] ?? Wrench) : Wrench;
+                          return (
+                            <>
+                              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-accent text-[color:var(--accent-ink)]" aria-hidden="true">
+                                <SelectedIcon size={20} />
                               </span>
-                              <span className="mt-[var(--space-2xs)] block text-[length:var(--step--1)] leading-relaxed text-ink-2">{service.shortDescription}</span>
-                              <span className="mt-[var(--space-xs)] flex flex-wrap items-baseline gap-x-[var(--space-s)] gap-y-1">
-                                <span className="font-display text-[length:var(--step-2)] font-extrabold leading-none">{formatRupiah(service.price)}</span>
-                                <span className="text-[length:var(--step--2)] text-ink-3">Harga paket · estimasi pengerjaan ± {service.durationMinutes} menit</span>
+                              <span className="min-w-0 flex-1">
+                                {selectedService ? (
+                                  <>
+                                    <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                                      <span className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
+                                        {selectedService.name}
+                                      </span>
+                                      {selectedService.isPopular && <span className="tag border-accent text-accent-text">Paling dipilih</span>}
+                                    </span>
+                                    <span className="mt-1 block text-[length:var(--step--1)] leading-snug text-ink-2">
+                                      {selectedService.shortDescription}
+                                    </span>
+                                    <span className="mt-[var(--space-2xs)] flex flex-wrap items-baseline gap-x-[var(--space-s)] gap-y-1">
+                                      <span className="font-display text-[length:var(--step-2)] font-extrabold leading-none text-ink">
+                                        {formatRupiah(selectedService.price)}
+                                      </span>
+                                      <span className="text-[length:var(--step--2)] text-ink-3">
+                                        Harga paket · estimasi ± {selectedService.durationMinutes} menit
+                                      </span>
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="block font-semibold text-ink">Pilih paket servis</span>
+                                    <span className="mt-0.5 block text-[length:var(--step--1)] text-ink-3">
+                                      {services.length} paket tersedia · klik untuk melihat detail harga &amp; estimasi durasi
+                                    </span>
+                                  </>
+                                )}
                               </span>
-                            </span>
-                          </label>
-                        );
-                      })}
+                              <ChevronDown
+                                size={20}
+                                className={`mt-2 shrink-0 text-ink-3 transition-transform duration-200 ${serviceMenuOpen ? "rotate-180 text-accent-text" : ""}`}
+                                aria-hidden="true"
+                              />
+                            </>
+                          );
+                        })()}
+                      </button>
+
+                      {serviceMenuOpen && (
+                        <div
+                          id="service-listbox"
+                          role="listbox"
+                          aria-label="Daftar paket servis"
+                          className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[380px] overflow-y-auto border border-line-strong bg-surface p-1.5 shadow-[var(--shadow-far)]"
+                          style={{ borderRadius: "var(--radius-control)" }}
+                        >
+                          {services.map((service) => {
+                            const selected = serviceId === service.id;
+                            const Icon = SERVICE_ICONS[service.icon] ?? Wrench;
+                            return (
+                              <button
+                                key={service.id}
+                                type="button"
+                                role="option"
+                                aria-selected={selected}
+                                onClick={() => {
+                                  setServiceId(service.id);
+                                  setServiceMenuOpen(false);
+                                  setSubmitError("");
+                                }}
+                                className={`flex w-full items-start gap-2.5 border p-2.5 text-left transition-colors ${
+                                  selected
+                                    ? "border-accent bg-base shadow-[inset_3px_0_0_var(--accent)]"
+                                    : "border-transparent hover:border-line hover:bg-base"
+                                }`}
+                                style={{ borderRadius: "var(--radius-control)" }}
+                              >
+                                <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center ${selected ? "bg-accent text-[color:var(--accent-ink)]" : "border border-line bg-base text-accent-text"}`} aria-hidden="true">
+                                  <Icon size={16} />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                                    <span className="font-display text-[length:var(--step-1)] font-extrabold uppercase leading-none text-ink">{service.name}</span>
+                                    {service.isPopular && <span className="tag border-accent text-accent-text">Paling dipilih</span>}
+                                  </span>
+                                  <span className="mt-1 block text-[length:var(--step--1)] leading-snug text-ink-2">{service.shortDescription}</span>
+                                  <span className="mt-1 flex flex-wrap items-baseline gap-x-[var(--space-s)] gap-y-0.5">
+                                    <span className="font-display text-[length:var(--step-1)] font-extrabold leading-none text-ink">{formatRupiah(service.price)}</span>
+                                    <span className="text-[length:var(--step--2)] text-ink-3">± {service.durationMinutes} menit</span>
+                                  </span>
+                                </span>
+                                {selected && <Check size={17} className="mt-1 shrink-0 text-accent-text" aria-hidden="true" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                     <p className="mt-[var(--space-xs)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
                       Harga paket adalah estimasi informasi. Ketersediaan suku cadang dan rincian biaya akhir dikonfirmasi

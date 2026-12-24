@@ -363,6 +363,27 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
   }, { timeout: 10000 });
 });
 
+await run("Paket servis berupa dropdown dengan detail harga & durasi", async () => {
+  const dealerList = page.getByRole("list", { name: "Daftar dealer resmi tujuan servis" });
+  await dealerList.getByRole("button", { name: /Indomobil Jakarta/i }).click();
+  await page.getByRole("button", { name: /lanjut pilih layanan/i }).click();
+  await page.getByRole("heading", { name: /pilih layanan & jadwal/i }).waitFor();
+  await page.locator("#service-select-trigger").click();
+  const serviceList = page.getByRole("listbox", { name: /daftar paket servis/i });
+  await serviceList.waitFor();
+  const serviceCount = await serviceList.getByRole("option").count();
+  if (serviceCount !== 5) throw new Error(`Dropdown paket servis harus menampilkan 5 layanan, dapat ${serviceCount}`);
+  await page.waitForTimeout(250);
+  await shot(page, "sys-booking-service-dropdown.png");
+  await serviceList.getByRole("option", { name: /Servis Berkala/i }).click();
+  const triggerText = (await page.locator("#service-select-trigger").innerText()).replace(/\s+/g, " ");
+  if (!/Servis Berkala/i.test(triggerText) || !/2\.635\.000/.test(triggerText) || !/120 menit/i.test(triggerText)) {
+    throw new Error(`Detail paket terpilih tidak lengkap: ${triggerText}`);
+  }
+  await page.waitForTimeout(800);
+  await shot(page, "sys-booking-service-selected.png");
+});
+
 await run("Peta Dealer: daftar dealer menjadi carousel horizontal dengan panah & filter", async () => {
   await page.locator("#app-sidebar").getByRole("link", { name: "Peta Dealer", exact: true }).click();
   await page.waitForURL("**/dealer");
