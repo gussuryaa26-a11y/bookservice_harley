@@ -94,7 +94,7 @@ export function LoginTransitionOverlay({ onComplete, durationMs = 2200 }: LoginT
         <div className="lt-logo-wrap relative flex items-center justify-center">
           <span className="lt-logo-glow pointer-events-none absolute inset-0" aria-hidden="true" />
           {logoError ? (
-            <svg viewBox="0 0 168 84" className="lt-logo-fallback relative h-auto w-[clamp(190px,50vw,290px)]" role="img" aria-label="Harley-Davidson Logo">
+            <svg viewBox="0 0 168 84" className="lt-logo-fallback relative h-auto w-[clamp(120px,28vw,190px)]" role="img" aria-label="Harley-Davidson Logo">
               <rect x="4" y="4" width="160" height="76" rx="8" fill="none" stroke="currentColor" strokeWidth="3" className="lt-fallback-stroke" />
               <rect x="12" y="12" width="144" height="60" rx="4" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.45" />
               <text x="84" y="56" textAnchor="middle" fontFamily="var(--font-display), Arial Narrow, sans-serif" fontWeight="800" fontSize="40" letterSpacing="2" fill="currentColor">
@@ -106,7 +106,7 @@ export function LoginTransitionOverlay({ onComplete, durationMs = 2200 }: LoginT
             <img
               src="/images/hd-logo.svg"
               alt="Harley-Davidson Logo"
-              className="lt-logo-img relative h-auto w-[clamp(190px,50vw,290px)]"
+              className="lt-logo-img relative h-auto w-[clamp(120px,28vw,190px)]"
               onError={() => setLogoError(true)}
             />
           )}
