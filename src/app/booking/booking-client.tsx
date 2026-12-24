@@ -13,10 +13,12 @@ import {
   CalendarCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Home,
   Info,
   LoaderCircle,
+  Lock,
   MapPin,
   Phone,
   RefreshCw,
@@ -159,6 +161,8 @@ function BookingWizard() {
 
   const [step, setStep] = useState(1);
   const [motorcycleId, setMotorcycleId] = useState("");
+  const [motorMenuOpen, setMotorMenuOpen] = useState(false);
+  const motorDropdownRef = useRef<HTMLDivElement>(null);
   const [dealerId, setDealerId] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [date, setDate] = useState(today);
@@ -230,6 +234,22 @@ function BookingWizard() {
     const area = findHomeArea(homeAreaId);
     return { city: homeCity ?? area?.city ?? "lokasi Anda", island: area?.island ?? "", latitude: homeLatitude, longitude: homeLongitude };
   }, [homeAreaId, homeCity, homeLatitude, homeLongitude]);
+
+  useEffect(() => {
+    if (!motorMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (motorDropdownRef.current && !motorDropdownRef.current.contains(event.target as Node)) setMotorMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMotorMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [motorMenuOpen]);
 
   const { sameIslandDealers, otherIslandDealers } = useMemo(() => {
     if (!home || !home.island) return { sameIslandDealers: [] as DealerListItem[], otherIslandDealers: dealers };
@@ -633,51 +653,121 @@ function BookingWizard() {
                       </div>
                     ) : (
                       <div className="flex flex-col gap-[var(--space-xs)]">
-                        {motorcycles.map((moto) => {
-                          const locked = moto.activeBookings > 0;
-                          const selected = !locked && motorcycleId === moto.id;
-                          const body = (
-                            <>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
-                                  <span className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
-                                    {moto.model} <span className="font-semibold text-ink-3">{moto.year}</span>
+                        <div ref={motorDropdownRef} className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setMotorMenuOpen((open) => !open)}
+                            aria-haspopup="listbox"
+                            aria-expanded={motorMenuOpen}
+                            aria-controls="motor-listbox"
+                            className={`flex w-full items-start gap-[var(--space-s)] border bg-surface p-[var(--space-s)] text-left transition-[border-color,box-shadow] hover:border-accent focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus)] ${
+                              motorMenuOpen ? "border-accent shadow-[inset_3px_0_0_var(--accent)]" : "border-line-strong"
+                            }`}
+                            style={{ borderRadius: "var(--radius-control)" }}
+                          >
+                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-accent text-[color:var(--accent-ink)]" aria-hidden="true">
+                              <Bike size={20} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              {selectedMotor ? (
+                                <>
+                                  <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                                    <span className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
+                                      {selectedMotor.model} <span className="font-semibold text-ink-3">{selectedMotor.year}</span>
+                                    </span>
+                                    <span className="tag border-accent text-accent-text">{selectedMotor.sourceType}</span>
                                   </span>
-                                  <span className="tag border-accent text-accent-text">{moto.sourceType}</span>
-                                  {locked && <span className="tag border-[color:var(--warning-text)] text-[color:var(--warning-text)]">Terkunci · booking aktif</span>}
-                                </span>
-                                <span className="mt-[var(--space-2xs)] block break-all font-mono text-[length:var(--step--2)] tracking-[0.03em] text-ink-2">VIN {moto.vin}</span>
-                                <span className="mt-1 block text-[length:var(--step--1)] text-ink-3">
-                                  {moto.plateNumber || "Tanpa nomor polisi"}{moto.color ? ` · ${moto.color}` : ""} · {new Intl.NumberFormat("id-ID").format(moto.mileage)} km
-                                </span>
-                                {locked && (
-                                  <span className="mt-[var(--space-2xs)] block text-[length:var(--step--1)] leading-relaxed text-ink-2">
-                                    Motor ini masih memiliki booking aktif
-                                    {moto.nextBooking ? (
-                                      <>
-                                        {" "}(<strong className="font-mono font-semibold text-ink">{moto.nextBooking.code}</strong> · {STATUS_LABELS[moto.nextBooking.status] ?? moto.nextBooking.status} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot} {moto.nextBooking.zoneLabel ?? "WIB"}).
-                                        {" "}<Link href={`/rider/booking/${moto.nextBooking.id}`} className="font-semibold text-accent-text underline decoration-1 underline-offset-4">Lihat booking</Link>.
-                                      </>
-                                    ) : "."}{" "}
-                                    Selesaikan atau batalkan booking tersebut sebelum membuat booking baru.
+                                  <span className="mt-1 block break-all font-mono text-[length:var(--step--2)] tracking-[0.03em] text-ink-2">
+                                    VIN {selectedMotor.vin}
                                   </span>
-                                )}
-                              </span>
-                            </>
-                          );
-                          return locked ? (
-                            <div key={moto.id} className="option-card cursor-not-allowed items-start opacity-75" aria-disabled="true">
-                              <span className="radio-dot" aria-hidden="true" />
-                              {body}
+                                  <span className="mt-0.5 block text-[length:var(--step--1)] text-ink-3">
+                                    {selectedMotor.plateNumber || "Tanpa nomor polisi"}
+                                    {selectedMotor.color ? ` · ${selectedMotor.color}` : ""} · {new Intl.NumberFormat("id-ID").format(selectedMotor.mileage)} km
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="block font-semibold text-ink">Pilih motor yang akan diservis</span>
+                                  <span className="mt-0.5 block text-[length:var(--step--1)] text-ink-3">
+                                    {motorcycles.length} motor terdaftar di garasi · klik untuk melihat detail
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                            <ChevronDown
+                              size={20}
+                              className={`mt-2 shrink-0 text-ink-3 transition-transform duration-200 ${motorMenuOpen ? "rotate-180 text-accent-text" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+
+                          {motorMenuOpen && (
+                            <div
+                              id="motor-listbox"
+                              role="listbox"
+                              aria-label="Daftar motor di garasi"
+                              className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[340px] overflow-y-auto border border-line-strong bg-surface p-1.5 shadow-[var(--shadow-far)]"
+                              style={{ borderRadius: "var(--radius-control)" }}
+                            >
+                              {motorcycles.map((moto, index) => {
+                                const locked = moto.activeBookings > 0;
+                                const selected = !locked && motorcycleId === moto.id;
+                                return (
+                                  <button
+                                    key={moto.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={selected}
+                                    disabled={locked}
+                                    onClick={() => {
+                                      setMotorcycleId(moto.id);
+                                      setMotorMenuOpen(false);
+                                      setSubmitError("");
+                                    }}
+                                    className={`flex w-full items-start gap-2.5 border p-2.5 text-left transition-colors ${
+                                      selected
+                                        ? "border-accent bg-base shadow-[inset_3px_0_0_var(--accent)]"
+                                        : "border-transparent hover:border-line hover:bg-base"
+                                    } ${locked ? "cursor-not-allowed opacity-65" : "cursor-pointer"}`}
+                                    style={{ borderRadius: "var(--radius-control)" }}
+                                  >
+                                    <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center font-display text-[length:var(--step--1)] font-extrabold ${selected ? "bg-accent text-[color:var(--accent-ink)]" : "border border-line text-ink-3"}`} aria-hidden="true">
+                                      {locked ? <Lock size={13} /> : selected ? <Check size={15} /> : index + 1}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                                        <span className="font-display text-[length:var(--step-1)] font-extrabold uppercase leading-none text-ink">
+                                          {moto.model} <span className="font-semibold text-ink-3">{moto.year}</span>
+                                        </span>
+                                        <span className="tag border-accent text-accent-text">{moto.sourceType}</span>
+                                        {locked && <span className="tag border-[color:var(--warning-text)] text-[color:var(--warning-text)]">Terkunci · booking aktif</span>}
+                                      </span>
+                                      <span className="mt-1 block break-all font-mono text-[length:var(--step--2)] tracking-[0.03em] text-ink-2">VIN {moto.vin}</span>
+                                      <span className="mt-0.5 block text-[length:var(--step--1)] text-ink-3">
+                                        {moto.plateNumber || "Tanpa nomor polisi"}{moto.color ? ` · ${moto.color}` : ""} · {new Intl.NumberFormat("id-ID").format(moto.mileage)} km
+                                      </span>
+                                      {locked && (
+                                        <span className="mt-1 block text-[length:var(--step--2)] leading-snug text-ink-2">
+                                          Masih ada booking aktif
+                                          {moto.nextBooking ? ` (${moto.nextBooking.code} · ${STATUS_LABELS[moto.nextBooking.status] ?? moto.nextBooking.status} · ${formatDateShort(moto.nextBooking.date)} ${moto.nextBooking.timeSlot} ${moto.nextBooking.zoneLabel ?? "WIB"})` : ""}.
+                                          Selesaikan atau batalkan dulu di Booking Saya.
+                                        </span>
+                                      )}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                              <Link
+                                href="/garasi"
+                                onClick={() => setMotorMenuOpen(false)}
+                                className="mt-1 flex min-h-[40px] items-center gap-1.5 border-t border-line px-2.5 pt-2 text-[length:var(--step--1)] font-semibold text-accent-text hover:text-ink"
+                              >
+                                + Tambah motor lain di garasi
+                              </Link>
                             </div>
-                          ) : (
-                            <label key={moto.id} className="option-card items-start" data-selected={selected}>
-                              <input type="radio" name="motorcycleId" value={moto.id} checked={selected} onChange={() => { setMotorcycleId(moto.id); setSubmitError(""); }} />
-                              <span className="radio-dot" aria-hidden="true" />
-                              {body}
-                            </label>
-                          );
-                        })}
+                          )}
+                        </div>
+
                         {motorcycles.every((m) => m.activeBookings > 0) && (
                           <p className="flex items-start gap-1.5 border-l-[3px] border-[color:var(--warning-text)] bg-[color:var(--warning-bg)] p-[var(--space-xs)] text-[length:var(--step--1)] leading-relaxed text-[color:var(--warning-text)]" role="status">
                             <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />

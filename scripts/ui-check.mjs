@@ -217,6 +217,14 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
   await page.locator("#app-sidebar").getByRole("link", { name: "Booking Servis", exact: true }).click();
   await page.waitForURL("**/booking");
   await page.getByRole("heading", { name: /pilih motor & dealer/i }).waitFor();
+  await page.getByRole("button", { name: /pilih motor yang akan diservis/i }).click();
+  const motorListbox = page.getByRole("listbox", { name: /daftar motor di garasi/i });
+  await motorListbox.waitFor();
+  const optionCount = await motorListbox.getByRole("option").count();
+  if (optionCount !== 2) throw new Error(`Dropdown motor harus menampilkan 2 motor terdaftar, dapat ${optionCount}`);
+  await page.waitForTimeout(250);
+  await shot(page, "sys-booking-motor-dropdown.png");
+  await page.keyboard.press("Escape");
   const dealerList = page.getByRole("list", { name: "Daftar dealer resmi tujuan servis" });
   await dealerList.getByRole("button").first().waitFor();
   await page.waitForTimeout(1500);
