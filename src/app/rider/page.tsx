@@ -19,6 +19,7 @@ import { RoleGate } from "@/components/role-gate";
 import { BookingCard } from "@/components/booking-card";
 import { useSession } from "@/components/providers";
 import { formatDateShort, formatNumber, isRiderBookingActive } from "@/lib/constants";
+import { getMotorcycleImage } from "@/lib/motorcycle-images";
 import type { BookingApiItem, MotorcycleSummary } from "@/lib/types";
 
 const ACTIVE_PRIORITY: Record<string, number> = {
@@ -214,9 +215,32 @@ function RiderHome() {
                   {motorcycles.map((moto) => (
                     <li key={moto.id} className="border-b border-line">
                       <div className="flex flex-col gap-[var(--space-s)] py-[var(--space-m)] sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-start gap-[var(--space-s)]">
-                          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-line bg-surface text-accent-text" aria-hidden="true"><Bike size={21} /></span>
-                          <div>
+                        <div className="flex min-w-0 flex-col gap-[var(--space-s)] sm:flex-row sm:items-center">
+                          {(() => {
+                            const imageSrc = getMotorcycleImage(moto.model);
+                            return (
+                              <div
+                                className="aspect-[16/9] w-full max-w-[220px] shrink-0 overflow-hidden border border-line bg-[#f6f4ef]"
+                                style={{ borderRadius: "var(--radius-control)" }}
+                              >
+                                {imageSrc ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={imageSrc}
+                                    alt={`${moto.model} ${moto.year}`}
+                                    loading="lazy"
+                                    className="h-full w-full object-contain p-1.5"
+                                  />
+                                ) : (
+                                  <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-3" aria-label={`${moto.model} ${moto.year}`}>
+                                    <Bike size={26} aria-hidden="true" />
+                                    <span className="font-mono text-[10px] uppercase tracking-[0.08em]">Foto belum tersedia</span>
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
+                          <div className="min-w-0">
                             <h3 className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
                               {moto.model} <span className="font-semibold text-ink-3">{moto.year}</span>
                             </h3>
@@ -226,7 +250,7 @@ function RiderHome() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex shrink-0 flex-wrap items-center gap-[var(--space-2xs)] pl-[calc(44px+var(--space-s))] sm:pl-0">
+                        <div className="flex shrink-0 flex-wrap items-center gap-[var(--space-2xs)]">
                           {moto.nextBooking ? (
                             <Link href={`/rider/booking/${moto.nextBooking.id}`} className="inline-flex items-center gap-1.5 text-[length:var(--step--1)] font-semibold text-accent-text hover:text-ink">
                               {moto.nextBooking.serviceName} · {formatDateShort(moto.nextBooking.date)} <ChevronRight size={15} aria-hidden="true" />

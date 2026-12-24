@@ -28,6 +28,7 @@ import {
   normalizeVin,
   VIN_REGEX,
 } from "@/lib/constants";
+import { getMotorcycleImage } from "@/lib/motorcycle-images";
 import { useFormDraft } from "@/lib/use-form-draft";
 import type { MotorcycleSummary } from "@/lib/types";
 import { StnkScanner } from "./stnk-scanner";
@@ -51,19 +52,6 @@ const EMPTY_FORM: FormState = {
   color: "",
   sourceType: "ATP",
 };
-
-const MOTORCYCLE_IMAGE_RULES: Array<{ pattern: RegExp; src: string }> = [
-  { pattern: /road\s*glide/i, src: "/images/road-glide.png" },
-  { pattern: /street\s*glide/i, src: "/images/street-glide.png" },
-  { pattern: /pan\s*america/i, src: "/images/pan-america.png" },
-  { pattern: /sportster/i, src: "/images/sportster-s.png" },
-  { pattern: /fat\s*boy/i, src: "/images/fat-boy.png" },
-];
-
-/** Pilih foto motor yang sesuai nama model; null bila aset belum tersedia (pakai placeholder). */
-function getMotorcycleImage(model: string): string | null {
-  return MOTORCYCLE_IMAGE_RULES.find((rule) => rule.pattern.test(model))?.src ?? null;
-}
 
 interface GarageDraft {
   editingId: string | null;
