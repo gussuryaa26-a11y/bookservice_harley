@@ -150,9 +150,14 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
     throw new Error("Kolom data motor tidak boleh tampil sebelum nomor polisi diisi");
   }
   await page.fill("#plateNumber", "B 777 DRF");
+  await page.waitForTimeout(300);
+  if ((await page.locator("#model").count()) !== 0) {
+    throw new Error("Kolom data motor tidak boleh langsung tampil sebelum pengguna memverifikasi VIN & plat");
+  }
+  await page.getByRole("button", { name: /verifikasi vin & plat/i }).click();
   await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
   if ((await page.locator("#vin").count()) !== 0 || (await page.locator("#plateNumber").count()) !== 0) {
-    throw new Error("Kolom VIN/plat harus diganti kolom data motor setelah keduanya valid");
+    throw new Error("Kolom VIN/plat harus diganti kolom data motor setelah verifikasi");
   }
   const isReadOnly = await page.locator("#model").evaluate((el) => el.readOnly === true);
   if (!isReadOnly) throw new Error("Input model harus read-only");
@@ -187,6 +192,7 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   // Klik Ubah VIN / plat mengembalikan tahap identitas dengan nilai sebelumnya.
   await page.fill("#vin", "1HD1GXM16NB677889");
   await page.fill("#plateNumber", "B 777 DRF");
+  await page.getByRole("button", { name: /verifikasi vin & plat/i }).click();
   await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
   await page.getByRole("button", { name: /ubah vin \/ plat/i }).click();
   await page.waitForFunction(() => document.querySelector("#vin")?.value === "1HD1GXM16NB677889", { timeout: 6000 });

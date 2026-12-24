@@ -57,7 +57,6 @@ interface GarageDraft {
   editingId: string | null;
   form: FormState;
   phase: "identity" | "details";
-  autoAdvance: boolean;
 }
 
 function hasCompleteIdentity(form: FormState): boolean {
@@ -100,7 +99,6 @@ function GarageContent() {
   const [lookupError, setLookupError] = useState("");
   const [saving, setSaving] = useState(false);
   const [phase, setPhase] = useState<"identity" | "details">("identity");
-  const [autoAdvance, setAutoAdvance] = useState(true);
 
   const [deleteTarget, setDeleteTarget] = useState<MotorcycleSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -109,8 +107,8 @@ function GarageContent() {
   const lookupSeqRef = useRef(0);
 
   const garageDraft: GarageDraft = useMemo(
-    () => ({ editingId, form, phase, autoAdvance }),
-    [editingId, form, phase, autoAdvance],
+    () => ({ editingId, form, phase }),
+    [editingId, form, phase],
   );
   const {
     restored: draftRestored,
@@ -142,7 +140,6 @@ function GarageContent() {
       const restoredReady = hasCompleteIdentity(restoredForm);
       setForm(restoredForm);
       setPhase(draft.phase === "details" && restoredReady ? "details" : "identity");
-      setAutoAdvance(draft.phase === "details" ? true : restoredReady ? Boolean(draft.autoAdvance) : true);
       setFormErrors({});
       setLookup(null);
       setLookupError("");
@@ -187,7 +184,6 @@ function GarageContent() {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setPhase("identity");
-    setAutoAdvance(true);
     setFormErrors({});
     setLookup(null);
     setLookupError("");
@@ -207,7 +203,6 @@ function GarageContent() {
       sourceType: moto.sourceType === "IU" ? "IU" : "ATP",
     });
     setPhase(hasCompleteIdentity({ ...EMPTY_FORM, vin: moto.vin, plateNumber: moto.plateNumber ?? "" }) ? "details" : "identity");
-    setAutoAdvance(true);
     setFormErrors({});
     setLookup(null);
     setLookupError("");
@@ -221,7 +216,6 @@ function GarageContent() {
     setLookupBusy(false);
     setForm(EMPTY_FORM);
     setPhase("identity");
-    setAutoAdvance(true);
     setFormErrors({});
     setLookup(null);
     setLookupError("");
@@ -232,17 +226,9 @@ function GarageContent() {
 
   const changeIdentity = () => {
     setPhase("identity");
-    setAutoAdvance(false);
     setLookupError("");
     window.setTimeout(() => document.getElementById("vin")?.focus({ preventScroll: true }), 60);
   };
-
-  // Otomatis ganti ke tahap data motor setelah VIN & plat valid (scan maupun manual).
-  useEffect(() => {
-    if (phase === "identity" && autoAdvance && identityReady && lookup?.source !== "database") {
-      setPhase("details");
-    }
-  }, [phase, autoAdvance, identityReady, lookup]);
 
   // Bila VIN ternyata sudah terdaftar, kembali ke tahap identitas.
   useEffect(() => {
@@ -259,7 +245,7 @@ function GarageContent() {
     });
   };
 
-  const handleLookup = async (options?: { vin?: string; plateNumber?: string; auto?: boolean }) => {
+  const handleLookup = async (options?: { vin?: string; plateNumber?: string; auto?: boolean; advance?: boolean }) => {
     const vin = normalizeVin(options?.vin ?? form.vin);
     const plateNumber = normalizePlate(options?.plateNumber ?? form.plateNumber);
     if (!options?.auto) setLookupError("");
@@ -295,6 +281,7 @@ function GarageContent() {
       if (data.source === "database") {
         if (editingId && data.motorcycle.id === editingId) {
           setLookup(null);
+          if (options?.advance) setPhase("details");
           return;
         }
         setLookup({ source: "database", motorcycle: data.motorcycle });
@@ -316,6 +303,10 @@ function GarageContent() {
             ? "Model dan tahun teridentifikasi otomatis dari VIN."
             : data.message || "VIN belum ada di katalog Harley-Davidson. Model motor tidak dapat diidentifikasi.",
       });
+      // Pengguna harus menekan tombol verifikasi dulu sebelum lanjut ke tahap data motor.
+      if (options?.advance && data.source === "vin_decoder") {
+        setPhase("details");
+      }
     } catch {
       if (seq !== lookupSeqRef.current) return;
       setLookupError("Server tidak dapat dihubungi. Periksa koneksi Anda lalu coba lagi.");
@@ -401,7 +392,6 @@ function GarageContent() {
     if (first) {
       if (errors.vin || errors.plateNumber) {
         setPhase("identity");
-        setAutoAdvance(false);
         window.setTimeout(() => document.getElementById(first)?.focus(), 0);
       } else {
         document.getElementById(first)?.focus();
@@ -446,8 +436,6 @@ function GarageContent() {
       toast(editingId ? "Data motor berhasil diperbarui." : `${form.model.trim()} ditambahkan ke garasi Anda.`, "success");
       clearGarageDraft();
       cancelEdit();
-      setPhase("identity");
-      setAutoAdvance(true);
       await load();
     } catch {
       toast("Server tidak dapat dihubungi. Data Anda belum tersimpan — silakan coba lagi.", "error");
@@ -759,13 +747,15 @@ function GarageContent() {
 
               <button
                 type="button"
-                onClick={() => void handleLookup()}
-                className="btn btn-secondary btn-block"
+                onClick={() => void handleLookup({ advance: identityReady })}
+                className={`btn btn-block ${identityReady ? "btn-primary" : "btn-secondary"}`}
                 aria-busy={lookupBusy}
                 disabled={lookupBusy || saving}
               >
                 {lookupBusy ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <ScanLine size={17} aria-hidden="true" />}
-                {lookupBusy ? "Mengidentifikasi VIN…" : "Cek ulang data motor (VIN / plat)"}
+                {lookupBusy
+                  ? identityReady ? "Memverifikasi VIN & plat…" : "Mengidentifikasi VIN…"
+                  : identityReady ? "Verifikasi VIN & plat" : "Cek data motor (VIN / plat)"}
               </button>
 
               {lookupError && (
@@ -813,11 +803,6 @@ function GarageContent() {
                 </div>
               )}
 
-              {identityReady && !autoAdvance && lookup?.source !== "database" && (
-                <button type="button" onClick={() => setPhase("details")} className="btn btn-primary btn-block">
-                  Lanjut ke data motor <ArrowRight size={17} aria-hidden="true" />
-                </button>
-              )}
                 </>
               )}
 
