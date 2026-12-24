@@ -86,6 +86,7 @@ model Booking {
   status           String      @default("CONFIRMED") // CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
   statusReason     String? // alasan pembatalan dari admin
   checkinToken     String?     @unique // token acak untuk QR check-in kedatangan
+  checkedInAt      DateTime? // waktu QR check-in diverifikasi admin (sebelum mulai dikerjakan)
   notes            String? // catatan rider
   mileageAtService Int?
   estimatedTotal   Int         @default(0) // harga paket (informasi, bukan tagihan final)

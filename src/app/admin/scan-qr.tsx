@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Camera, ImageUp, LoaderCircle, QrCode, Square, X } from "lucide-react";
 import { useToast } from "@/components/providers";
 import { SHOP_INFO } from "@/lib/constants";
+import type { BookingApiItem } from "@/lib/types";
 
 interface AdminScanQrProps {
   dealerId: string;
   variant?: "primary" | "secondary";
   className?: string;
+  /** Bila diisi (mis. dari halaman detail booking), refresh di tempat tanpa redirect. */
+  onCheckedIn?: (booking: BookingApiItem) => void;
 }
 
 interface Html5QrcodeInstance {
@@ -28,9 +31,9 @@ interface Html5QrcodeInstance {
 /**
  * Tombol + modal scan QR check-in untuk Admin Dealer.
  * Mendukung kamera, unggah foto QR, dan fallback kode booking manual.
- * QR valid langsung memindahkan booking CONFIRMED → IN_PROGRESS lalu redirect ke detail booking.
+ * QR valid mengisi checkedInAt (status tetap CONFIRMED), lalu admin klik "Mulai dikerjakan" manual.
  */
-export function AdminScanQr({ dealerId, variant = "primary", className = "" }: AdminScanQrProps) {
+export function AdminScanQr({ dealerId, variant = "primary", className = "", onCheckedIn }: AdminScanQrProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -105,9 +108,11 @@ export function AdminScanQr({ dealerId, variant = "primary", className = "" }: A
         if (data.bookingId) setRedirectId(data.bookingId);
         return;
       }
-      toast("Check-in berhasil. Status booking menjadi Sedang dikerjakan.", "success");
+      const checkedBooking = data.booking as BookingApiItem;
+      toast("QR check-in terverifikasi. Klik Mulai dikerjakan untuk memulai pengerjaan.", "success");
       setOpen(false);
-      router.push(`/admin/order/${data.booking.id}`);
+      if (onCheckedIn) onCheckedIn(checkedBooking);
+      else router.push(`/admin/order/${checkedBooking.id}`);
     } catch {
       setError("Server tidak dapat dihubungi. Check-in belum tersimpan — silakan coba lagi.");
     } finally {
@@ -203,8 +208,8 @@ export function AdminScanQr({ dealerId, variant = "primary", className = "" }: A
 
             <div className="flex flex-col gap-[var(--space-m)] p-[var(--space-m)]">
               <p className="text-[length:var(--step--1)] leading-relaxed text-ink-2">
-                Pindai QRIS Check-in milik rider. Bila valid dan booking berstatus Terkonfirmasi, status langsung berubah menjadi{" "}
-                <strong className="font-semibold text-ink">Sedang dikerjakan</strong> dan Anda diarahkan ke detail booking.
+                Pindai QRIS Check-in milik rider untuk memverifikasi kedatangan. Setelah QR valid, buka detail booking lalu klik{" "}
+                <strong className="font-semibold text-ink">Mulai dikerjakan</strong> secara manual.
               </p>
 
               <div className="flex flex-col gap-[var(--space-xs)]">

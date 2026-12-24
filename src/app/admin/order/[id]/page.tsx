@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
+import { AdminScanQr } from "../../scan-qr";
 import { useSession, useToast } from "@/components/providers";
 import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, getTimeZoneLabel, SHOP_INFO, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import { useFormDraft } from "@/lib/use-form-draft";
@@ -242,6 +243,8 @@ function OrderContent() {
   const startedAt = booking.startedAt ? formatDateTime(booking.startedAt, true, booking.dealer.timezone) : null;
   const completedAt = booking.completedAt ? formatDateTime(booking.completedAt, true, booking.dealer.timezone) : null;
   const cancelledAt = booking.cancelledAt ? formatDateTime(booking.cancelledAt, true, booking.dealer.timezone) : null;
+  const checkedInAt = booking.checkedInAt ? formatDateTime(booking.checkedInAt, true, booking.dealer.timezone) : null;
+  const checkinVerified = Boolean(booking.checkedInAt);
   const heading = isCompleted ? "Servis selesai" : isCancelled ? "Booking dibatalkan" : isInProgress ? "Sedang dikerjakan" : "Booking terkonfirmasi";
 
   return (
@@ -334,13 +337,35 @@ function OrderContent() {
                   </>
                 )}
 
-                {isConfirmed && (
-                  <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] p-[var(--space-s)] text-[color:var(--info-text)]">
+                {isConfirmed && !checkinVerified && (
+                  <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--warning-text)] bg-[color:var(--warning-bg)] p-[var(--space-s)] text-[color:var(--warning-text)]">
                     <Clock size={21} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <p className="font-semibold">Booking terkonfirmasi. Slot terkunci dan QR check-in sudah dibuat untuk rider.</p>
+                      <p className="font-semibold">Menunggu verifikasi QR check-in rider.</p>
                       <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">
-                        {confirmedAt ? `Terkonfirmasi pada ${confirmedAt}. ` : ""}Saat rider tiba, pindai QR check-in dari tombol <strong>Scan QR Check-in</strong> (dashboard/antrean) agar status langsung menjadi Sedang dikerjakan. Tombol manual di bawah tersedia sebagai fallback.
+                        {confirmedAt ? `Terkonfirmasi pada ${confirmedAt}. ` : ""}Minta rider menunjukkan QRIS Check-in, lalu scan QR tersebut. Tombol <strong>Mulai dikerjakan</strong> baru aktif setelah QR terverifikasi.
+                      </p>
+                      <div className="mt-[var(--space-s)]">
+                        <AdminScanQr
+                          dealerId={booking.dealer.id}
+                          variant="secondary"
+                          onCheckedIn={(updated) => {
+                            setBooking(updated);
+                            setReasonError("");
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {isConfirmed && checkinVerified && (
+                  <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--success)] bg-[color:var(--success-bg)] p-[var(--space-s)] text-[color:var(--success)]">
+                    <CheckCircle2 size={21} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">QR check-in rider terverifikasi.</p>
+                      <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">
+                        Diverifikasi pada {checkedInAt}. Klik <strong>Mulai dikerjakan</strong> untuk memindahkan booking ke tahap pengerjaan.
                       </p>
                     </div>
                   </div>
@@ -348,10 +373,22 @@ function OrderContent() {
 
                 {isConfirmed && (
                   <div className="mt-[var(--space-m)]">
-                    <button type="button" onClick={() => void progress("IN_PROGRESS")} className="btn btn-primary" disabled={actionBusy !== null} aria-busy={actionBusy === "IN_PROGRESS"}>
+                    <button
+                      type="button"
+                      onClick={() => void progress("IN_PROGRESS")}
+                      className="btn btn-primary"
+                      disabled={actionBusy !== null || !checkinVerified}
+                      aria-busy={actionBusy === "IN_PROGRESS"}
+                      aria-describedby={!checkinVerified ? "checkin-required-hint" : undefined}
+                    >
                       {actionBusy === "IN_PROGRESS" ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Wrench size={17} aria-hidden="true" />}
                       {actionBusy === "IN_PROGRESS" ? "Memproses…" : "Mulai dikerjakan"}
                     </button>
+                    {!checkinVerified && (
+                      <p id="checkin-required-hint" className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-3">
+                        Scan QR check-in rider terlebih dahulu untuk mengaktifkan tombol ini.
+                      </p>
+                    )}
                   </div>
                 )}
 

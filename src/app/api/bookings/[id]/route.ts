@@ -76,16 +76,26 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ booking, transitioned: true });
     }
 
-    // ---------- Mulai dikerjakan: CONFIRMED → IN_PROGRESS ----------
+    // ---------- Mulai dikerjakan: CONFIRMED → IN_PROGRESS (wajib sudah check-in QR) ----------
     if (targetStatus === "IN_PROGRESS") {
       if (existing.status !== "CONFIRMED") {
         return jsonError("Status Sedang dikerjakan hanya dapat ditetapkan dari booking Terkonfirmasi.", 409);
+      }
+      if (!existing.checkedInAt) {
+        return jsonError("Rider belum check-in. Scan QR check-in rider terlebih dahulu sebelum memulai pengerjaan.", 409, {
+          field: "checkin",
+        });
       }
       const booking = await prisma.$transaction(async (tx) => {
         const current = await tx.booking.findUnique({ where: { id } });
         if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
         if (current.status !== "CONFIRMED") {
           throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
+        }
+        if (!current.checkedInAt) {
+          throw new ApiError("Rider belum check-in. Scan QR check-in rider terlebih dahulu sebelum memulai pengerjaan.", 409, {
+            field: "checkin",
+          });
         }
         await tx.booking.update({
           where: { id },

@@ -306,21 +306,32 @@ async function main() {
     });
     assert(cancelledScan.status === 409, `booking CANCELLED tidak boleh check-in, dapat ${cancelledScan.status}`);
 
+    // Mulai dikerjakan harus ditolak sebelum QR check-in diverifikasi.
+    const startBeforeCheckin = await patchAsAdmin(bookings[0].id, "plaza-surabaya", { status: "IN_PROGRESS" });
+    assert(startBeforeCheckin.status === 409 && startBeforeCheckin.json.field === "checkin", `mulai tanpa check-in harus 409 field checkin, dapat ${startBeforeCheckin.status}`);
+
     const scanOk = await api("/api/admin/check-in", {
       method: "POST",
       headers: plazaHdr,
       body: { qr: `HDCHK1:${bookings[0].code}:${bookings[0].checkinToken}` },
     });
-    assert(scanOk.status === 200 && scanOk.json.booking.status === "IN_PROGRESS" && scanOk.json.booking.startedAt, `scan QR check-in gagal: ${scanOk.status} ${JSON.stringify(scanOk.json)}`);
+    assert(scanOk.status === 200 && scanOk.json.booking.status === "CONFIRMED" && scanOk.json.booking.checkedInAt, `scan QR check-in harus mengisi checkedInAt & tetap CONFIRMED: ${scanOk.status} ${JSON.stringify(scanOk.json)}`);
+    assert(!scanOk.json.booking.startedAt, "scan QR tidak boleh langsung mengisi startedAt");
     assert((await api("/api/admin/check-in", {
       method: "POST",
       headers: plazaHdr,
       body: { qr: `HDCHK1:${bookings[0].code}:${bookings[0].checkinToken}` },
     })).status === 409, "scan QR kedua harus 409");
+    const startedAfterCheckin = await patchAsAdmin(bookings[0].id, "plaza-surabaya", { status: "IN_PROGRESS" });
+    assert(startedAfterCheckin.status === 200 && startedAfterCheckin.json.booking.status === "IN_PROGRESS" && startedAfterCheckin.json.booking.startedAt, "mulai dikerjakan setelah check-in gagal");
     assert((await patchAsAdmin(bookings[0].id, "plaza-surabaya", { status: "CANCELLED", reason: "Batal" })).status === 409, "IN_PROGRESS tidak boleh dibatalkan");
 
+    const manualBeforeStart = await patchAsAdmin(bookings[2].id, "plaza-surabaya", { status: "IN_PROGRESS" });
+    assert(manualBeforeStart.status === 409 && manualBeforeStart.json.field === "checkin", "mulai manual tanpa check-in harus ditolak");
     const manualOk = await api("/api/admin/check-in", { method: "POST", headers: plazaHdr, body: { code: bookings[2].code } });
-    assert(manualOk.status === 200 && manualOk.json.booking.status === "IN_PROGRESS", `check-in manual kode booking gagal: ${manualOk.status}`);
+    assert(manualOk.status === 200 && manualOk.json.booking.status === "CONFIRMED" && manualOk.json.booking.checkedInAt, `check-in manual kode booking gagal: ${manualOk.status}`);
+    const manualStarted = await patchAsAdmin(bookings[2].id, "plaza-surabaya", { status: "IN_PROGRESS" });
+    assert(manualStarted.status === 200 && manualStarted.json.booking.status === "IN_PROGRESS", "mulai manual setelah check-in gagal");
 
     avail = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
     assert(avail.json.slots.find((s) => s.time === "09:00").booked === 4 && avail.json.slots.find((s) => s.time === "09:00").remaining === 0, "slot tetap terpakai setelah check-in");
@@ -358,6 +369,14 @@ async function main() {
     const lockedWhileConfirmed = await createBooking(motos[7].motorcycleId, "anak-elang-jakarta", "diagnostic", addDays(today, 7), "13:00");
     assert(lockedWhileConfirmed.status === 409, `motor yang sedang CONFIRMED harus terkunci, dapat ${lockedWhileConfirmed.status}`);
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "COMPLETED" })).status === 409, "CONFIRMED tidak boleh langsung selesai");
+    const noCheckin = await patchAsAdmin(id, "anak-elang-jakarta", { status: "IN_PROGRESS" });
+    assert(noCheckin.status === 409 && noCheckin.json.field === "checkin", "mulai dikerjakan tanpa check-in harus 409");
+    const checkinCreated = await api("/api/admin/check-in", {
+      method: "POST",
+      headers: adminHeaders("anak-elang-jakarta"),
+      body: { qr: `HDCHK1:${created.json.booking.code}:${created.json.booking.checkinToken}` },
+    });
+    assert(checkinCreated.status === 200 && checkinCreated.json.booking.status === "CONFIRMED" && checkinCreated.json.booking.checkedInAt, "check-in QR booking layanan 120 menit gagal");
     const started = await patchAsAdmin(id, "anak-elang-jakarta", { status: "IN_PROGRESS" });
     assert(started.status === 200 && started.json.booking.status === "IN_PROGRESS" && started.json.booking.startedAt, "mulai dikerjakan gagal");
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "PENDING" })).status === 409, "IN_PROGRESS tidak boleh kembali PENDING");

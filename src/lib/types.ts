@@ -85,6 +85,7 @@ export interface BookingApiItem {
   status: string;
   statusReason: string | null;
   checkinToken: string | null;
+  checkedInAt: string | null;
   notes: string | null;
   mileageAtService: number | null;
   estimatedTotal: number;

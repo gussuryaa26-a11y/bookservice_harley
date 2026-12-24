@@ -12,8 +12,8 @@ interface CheckinBody {
 }
 
 /**
- * POST /api/admin/check-in — Admin Dealer memindai QR check-in rider (atau input kode booking manual).
- * Transisi atomik: CONFIRMED → IN_PROGRESS (startedAt diisi).
+ * POST /api/admin/check-in — Admin Dealer memverifikasi QR check-in rider (atau kode booking manual).
+ * Hanya mengisi `checkedInAt`; status TETAP CONFIRMED. Admin kemudian menekan "Mulai dikerjakan" secara manual.
  * Header wajib: x-admin-pin & x-dealer-id.
  */
 export async function POST(request: Request) {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     return jsonError("QR/kode booking ini milik dealer lain dan tidak dapat diproses di dealer Anda.", 403);
   }
   if (existing.status === "IN_PROGRESS") {
-    return jsonError("Booking ini sudah dalam pengerjaan (QR sudah pernah di-scan).", 409, {
+    return jsonError("Booking ini sudah dalam pengerjaan.", 409, {
       bookingId: existing.id,
       status: existing.status,
     });
@@ -68,6 +68,13 @@ export async function POST(request: Request) {
   if (existing.status !== "CONFIRMED") {
     return jsonError("Hanya booking berstatus Terkonfirmasi yang dapat di-check-in.", 409);
   }
+  if (existing.checkedInAt) {
+    return jsonError("QR check-in sudah diverifikasi. Klik Mulai dikerjakan di detail booking untuk memulai pengerjaan.", 409, {
+      bookingId: existing.id,
+      status: existing.status,
+      checkedIn: true,
+    });
+  }
 
   try {
     const booking = await prisma.$transaction(async (tx) => {
@@ -79,9 +86,16 @@ export async function POST(request: Request) {
           status: current.status,
         });
       }
+      if (current.checkedInAt) {
+        throw new ApiError("QR check-in sudah diverifikasi. Klik Mulai dikerjakan di detail booking.", 409, {
+          bookingId: current.id,
+          status: current.status,
+          checkedIn: true,
+        });
+      }
       await tx.booking.update({
         where: { id: current.id },
-        data: { status: "IN_PROGRESS", startedAt: new Date() },
+        data: { checkedInAt: new Date() },
       });
       return getBookingDetail(tx, current.id);
     });

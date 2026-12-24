@@ -140,6 +140,7 @@ function DetailContent() {
   const completedAt = booking.completedAt ? formatDateTime(booking.completedAt, true, booking.dealer.timezone) : null;
   const startedAt = booking.startedAt ? formatDateTime(booking.startedAt, true, booking.dealer.timezone) : null;
   const confirmedAt = booking.confirmedAt ? formatDateTime(booking.confirmedAt, true, booking.dealer.timezone) : null;
+  const checkedInAt = booking.checkedInAt ? formatDateTime(booking.checkedInAt, true, booking.dealer.timezone) : null;
 
   return (
     <div className="border-b border-line bg-base">
@@ -201,7 +202,20 @@ function DetailContent() {
               </p>
             </section>
 
-            {isConfirmed && <QrCheckinCard booking={booking} />}
+            {isConfirmed && !booking.checkedInAt && <QrCheckinCard booking={booking} />}
+
+            {isConfirmed && booking.checkedInAt && (
+              <section className="flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--success)] bg-[color:var(--success-bg)] p-[var(--space-m)] text-[color:var(--success)]" aria-live="polite">
+                <CheckCircle2 size={22} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Check-in terverifikasi</p>
+                  <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">
+                    QR Anda sudah diverifikasi Admin Dealer{checkedInAt ? ` pada ${checkedInAt}` : ""}. Menunggu admin menekan Mulai
+                    dikerjakan; status akan otomatis berubah menjadi Sedang dikerjakan.
+                  </p>
+                </div>
+              </section>
+            )}
 
             {!isCancelled && (
               <section className="card p-[var(--space-m)] sm:p-[var(--space-l)]" aria-labelledby="tahap-heading">

@@ -11,6 +11,8 @@ Sistem ini **tidak** memiliki persetujuan pengguna, estimasi biaya tambahan, cat
 ```text
 Rider submit booking → CONFIRMED (otomatis; slot terkunci + QRIS Check-in dibuat)
 Admin Dealer memindai QR check-in saat rider tiba:
+   └── mengisi checkedInAt (status TETAP CONFIRMED)
+Admin Dealer menekan tombol "Mulai dikerjakan" secara manual (baru aktif setelah scan QR):
    └── CONFIRMED → IN_PROGRESS (Sedang dikerjakan)
 Admin Dealer dapat membatalkan sebelum dikerjakan:
    └── CONFIRMED → CANCELLED (alasan wajib, slot dilepas)
@@ -24,7 +26,7 @@ IN_PROGRESS → COMPLETED (Selesai)
 | `COMPLETED` | Selesai | Tidak | Final |
 | `CANCELLED` | Dibatalkan | Tidak | Final (alasan wajib) |
 
-**QRIS Check-in:** setiap booking `CONFIRMED` memiliki `checkinToken` acak unik dan menampilkan QR (`HDCHK1:<kode booking>:<token>`) di layar sukses booking dan detail booking rider. Admin Dealer memindai QR lewat tombol **Scan QR Check-in** di dashboard/antrean (kamera, unggah foto QR, atau input kode booking manual). QR memindahkan `CONFIRMED → IN_PROGRESS` secara atomik lalu mengarahkan admin ke detail booking. QR bukan pembayaran — tidak ada nominal yang ditagihkan.
+**QRIS Check-in:** setiap booking `CONFIRMED` memiliki `checkinToken` acak unik dan menampilkan QR (`HDCHK1:<kode booking>:<token>`) di layar sukses booking dan detail booking rider. Admin Dealer memverifikasi QR lewat tombol **Scan QR Check-in** (kamera, unggah foto QR, atau kode booking manual); verifikasi hanya mengisi `checkedInAt` dan status tetap `CONFIRMED`. Setelah itu tombol **Mulai dikerjakan** di detail booking menjadi aktif dan diklik manual oleh admin — tanpa check-in QR, permintaan `CONFIRMED → IN_PROGRESS` ditolak `409`. QR bukan pembayaran — tidak ada nominal yang ditagihkan.
 
 - **Gelombang jam mulai tetap:** `09:00, 11:00, 13:00, 15:00, 17:00`. Gelombang hanya tampil jika jam mulai berada dalam jam buka dealer (`mulai >= buka` dan `mulai < tutup`). Dealer tutup 17:00 tidak memiliki gelombang 17:00; dealer tutup 18:00 memilikinya.
 - **Kuota per gelombang:** setiap gelombang punya kuota `slotCapacity` (saat ini **4 slot untuk semua dealer**, disimpan per dealer agar mudah disesuaikan nanti). Booking aktif (`CONFIRMED`, `IN_PROGRESS`) memakai kuota gelombangnya masing-masing; `CANCELLED`/`COMPLETED` tidak. Jika kuota gelombang penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
@@ -69,7 +71,7 @@ IN_PROGRESS → COMPLETED (Selesai)
 ### Dashboard Admin Dealer
 - **Ringkasan Dealer** (`/admin`) — tombol **Scan QR Check-in**; KPI: total booking masuk, **slot gelombang saat ini** / `slotCapacity`, **sisa slot hari ini**, **terkonfirmasi hari ini**, sedang dikerjakan; bagian **Ketersediaan slot 7 hari ke depan** (per tanggal: booking aktif, total & sisa slot harian, komposisi Terkonfirmasi/Dikerjakan, dan pemakaian tiap gelombang `09 2/4`, dst.); daftar **Perlu Tindakan**; distribusi 4 status; akses cepat; info dealer.
 - **Antrean Booking** (`/admin/antrean`) — tabel/kartu semua booking, filter 5 status + pencarian tersimpan di URL.
-- **Detail Booking** (`/admin/order/:id`) — info pelanggan/motor, ringkasan harga paket, dan panel aksi sesuai status (`CONFIRMED`: Mulai dikerjakan / Batalkan dengan alasan; `IN_PROGRESS`: Selesaikan servis). Check-in QR langsung mengubah status menjadi Sedang dikerjakan dan membuka halaman ini.
+- **Detail Booking** (`/admin/order/:id`) — info pelanggan/motor, ringkasan harga paket, dan panel aksi sesuai status. `CONFIRMED` sebelum scan QR: tombol **Mulai dikerjakan** disabled + tombol **Scan QR Check-in** tersedia di halaman; setelah QR terverifikasi (`checkedInAt`), tombol **Mulai dikerjakan** aktif dan admin klik manual untuk masuk `IN_PROGRESS`. Pembatalan tetap tersedia sebelum dikerjakan (alasan wajib). `IN_PROGRESS`: Selesaikan servis.
 - **Peta Dealer** (`/dealer`) — daftar dealer di samping peta berupa **carousel horizontal 1 kartu** dengan tombol panah kiri/kanan, indikator posisi, dots, swipe sentuh, dan navigasi keyboard; kartu aktif tersinkron dengan pin peta yang dipilih dan filter pencarian mereset posisi carousel.
 
 ### Tema
@@ -148,7 +150,7 @@ Database lokal memakai **SQLite via Prisma**; skema siap dipindah ke **Supabase 
 | `POST /api/bookings` | Buat booking baru → langsung `CONFIRMED` + `checkinToken` QR |
 | `GET /api/bookings/:id` | Detail booking (pemilik atau admin dealer terkait) |
 | `PATCH /api/bookings/:id` | Admin: `{ status, reason? }` — In Progress / Completed / Cancelled (sebelum dikerjakan; alasan wajib) |
-| `POST /api/admin/check-in` | Admin scan QR (`qr`) atau kode booking (`code`) → `CONFIRMED → IN_PROGRESS` atomik |
+| `POST /api/admin/check-in` | Admin verifikasi QR (`qr`) atau kode booking (`code`) → mengisi `checkedInAt`, status tetap `CONFIRMED` |
 | `POST /api/admin/verify` · `GET /api/admin/dashboard?dealerId=` | Verifikasi PIN + KPI & antrean dealer |
 
 Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/parts*`, `/api/admin/stock`, `/api/bookings/:id/approval`, `/api/work-orders/*`, halaman `/admin/stok`, `/garasi/[id]`.

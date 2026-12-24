@@ -401,7 +401,9 @@ await run("Sidebar admin → Antrean Booking + filter status Terkonfirmasi", asy
 await run("Admin buka detail booking Terkonfirmasi: Mulai dikerjakan / Batalkan tersedia", async () => {
   await page.getByRole("link", { name: /kelola/i }).first().click();
   await page.waitForURL(/\/admin\/order\//);
-  await page.getByRole("button", { name: /mulai dikerjakan/i }).waitFor();
+  const startBtn = page.getByRole("button", { name: /mulai dikerjakan/i });
+  await startBtn.waitFor();
+  if (!(await startBtn.isDisabled())) throw new Error("Tombol Mulai dikerjakan harus disabled sebelum QR check-in diverifikasi");
   await page.getByRole("button", { name: /batalkan booking/i }).waitFor();
   if ((await page.getByRole("button", { name: /konfirmasi booking/i }).count()) !== 0) throw new Error("Tombol konfirmasi booking seharusnya sudah dihapus");
   if ((await page.getByRole("button", { name: /alasan pending/i }).count()) !== 0) throw new Error("Tombol pending seharusnya sudah dihapus");
@@ -420,7 +422,7 @@ await run("Admin buka detail booking Terkonfirmasi: Mulai dikerjakan / Batalkan 
   await shot(page, "sys-admin-order.png", true);
 });
 
-await run("Admin check-in QR via kode booking → status Sedang dikerjakan", async () => {
+await run("Admin verifikasi QR → tombol Mulai dikerjakan aktif → status Sedang dikerjakan", async () => {
   if (!fixtureBookingCode) throw new Error("Fixture booking code tidak tersedia");
   await page.locator("#app-sidebar").getByRole("link", { name: "Ringkasan Dealer", exact: true }).click();
   await page.waitForURL("**/admin");
@@ -429,9 +431,18 @@ await run("Admin check-in QR via kode booking → status Sedang dikerjakan", asy
   await page.fill("#checkin-manual-code", fixtureBookingCode);
   await page.getByRole("dialog").getByRole("button", { name: /^Check-in$/i }).click();
   await page.waitForURL(/\/admin\/order\//);
+  const startBtn = page.getByRole("button", { name: /mulai dikerjakan/i });
+  await startBtn.waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => {
+    const btn = Array.from(document.querySelectorAll("button")).find((b) => /mulai dikerjakan/i.test(b.textContent || ""));
+    return Boolean(btn && !btn.disabled);
+  }, { timeout: 10000 });
+  const confirmedBody = await page.locator("body").innerText();
+  if (!/QR check-in rider terverifikasi/i.test(confirmedBody)) throw new Error("Banner QR check-in terverifikasi tidak tampil");
+  await startBtn.click();
   await page.getByRole("button", { name: /selesaikan servis/i }).waitFor({ timeout: 10000 });
   const body = await page.locator("body").innerText();
-  if (!/Sedang dikerjakan/i.test(body)) throw new Error("Status booking tidak berubah menjadi Sedang dikerjakan setelah check-in");
+  if (!/Sedang dikerjakan/i.test(body)) throw new Error("Status booking tidak berubah menjadi Sedang dikerjakan setelah klik Mulai dikerjakan");
   await shot(page, "sys-admin-order-in-progress.png", true);
 });
 

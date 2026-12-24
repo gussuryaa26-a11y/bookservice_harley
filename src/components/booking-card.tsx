@@ -45,9 +45,13 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
 
       {booking.status === "CONFIRMED" && (
         <div className="mt-[var(--space-s)] border-l-[3px] border-accent bg-base p-[var(--space-xs)] text-ink-2">
-          <p className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em] text-ink">Tunjukkan QR check-in di dealer</p>
+          <p className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em] text-ink">
+            {booking.checkedInAt ? "Check-in terverifikasi · menunggu dimulai" : "Tunjukkan QR check-in di dealer"}
+          </p>
           <p className="mt-1 text-[length:var(--step--1)] leading-snug">
-            Buka detail booking untuk menampilkan QR verifikasi kedatangan. Admin akan memindainya untuk memulai pengerjaan.
+            {booking.checkedInAt
+              ? "Admin sudah memverifikasi QR Anda. Pengerjaan akan segera dimulai."
+              : "Buka detail booking untuk menampilkan QR verifikasi kedatangan. Admin akan memindainya sebelum memulai pengerjaan."}
           </p>
         </div>
       )}
