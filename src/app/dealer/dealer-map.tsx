@@ -89,7 +89,7 @@ export function DealerMap({ dealers, selectedId, onSelect, onTileError }: Dealer
               </p>
               <p style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>{dealer.name}</p>
               <p style={{ margin: "10px 0 0", color: "var(--ink-2)" }}>
-                Sisa slot {dealer.availability.isClosed ? "—" : <strong style={{ color: "var(--ink)" }}>{dealer.availability.remainingSlots} dari {dealer.slotCapacity}</strong>} pada {dealer.availability.date}
+                Sisa slot {dealer.availability.isClosed ? "—" : <strong style={{ color: "var(--ink)" }}>{dealer.availability.remainingSlots} dari {dealer.availability.totalSlots}</strong>} pada {dealer.availability.date}
               </p>
               <p style={{ margin: "4px 0 12px", color: "var(--ink-3)", fontSize: 13 }}>
                 {dealer.availability.isClosed ? "Bengkel tutup pada tanggal ini." : dealer.hoursSummary}

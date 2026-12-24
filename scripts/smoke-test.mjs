@@ -138,6 +138,7 @@ async function main() {
     const dealers = await api("/api/dealers");
     assert(dealers.status === 200 && dealers.json.dealers.length === 6, `jumlah dealer ${dealers.json.dealers?.length}`);
     assert(dealers.json.dealers.every((d) => d.isOfficial === true && typeof d.latitude === "number" && d.hoursSummary), "data dealer tidak lengkap");
+    assert(dealers.json.dealers.every((d) => d.slotCapacity === 4), "kuota semua dealer harus diratakan 4 per gelombang");
     assert((await api("/api/dealers?island=Bali")).json.dealers.length === 1, "filter pulau gagal");
     const services = (await api("/api/services")).json.services;
     assert(services.length === 5 && services.every((s) => typeof s.price === "number" && !("parts" in s)), "layanan masih memuat part");
@@ -176,8 +177,9 @@ async function main() {
     assert((await api("/api/admin/verify", { method: "POST", body: { pin: PIN, dealerId: "indomobil-jakarta" } })).status === 200, "PIN benar gagal");
     const dash = await api("/api/admin/dashboard?dealerId=indomobil-jakarta", { headers: adminHeaders("indomobil-jakarta") });
     assert(dash.status === 200, `dashboard ${dash.status}`);
-    for (const key of ["totalBookings", "usedSlotsNow", "slotCapacity", "remainingSlotsNow", "peakUsedSlotsToday", "pendingConfirmation", "inProgress", "completed", "cancelled"]) assert(typeof dash.json.kpis[key] === "number", `KPI ${key} hilang`);
-    for (const old of ["waitingParts", "maxAgingDays", "waitingApproval", "pendingApprovalValue", "readyForPickup", "usedBaysToday", "totalBays", "remainingBaysToday"]) assert(!(old in dash.json.kpis), `KPI lama ${old} masih ada`);
+    for (const key of ["totalBookings", "usedSlotsNow", "slotCapacity", "remainingSlotsNow", "totalSlotsToday", "remainingSlotsToday", "pendingConfirmation", "inProgress", "completed", "cancelled"]) assert(typeof dash.json.kpis[key] === "number", `KPI ${key} hilang`);
+    assert("currentWave" in dash.json.kpis, "KPI currentWave hilang");
+    for (const old of ["waitingParts", "maxAgingDays", "waitingApproval", "pendingApprovalValue", "readyForPickup", "usedBaysToday", "totalBays", "remainingBaysToday", "peakUsedSlotsToday"]) assert(!(old in dash.json.kpis), `KPI lama ${old} masih ada`);
     assert(dash.json.bookings.every((b) => !("workOrder" in b) && !("approval" in b)), "relasi work order masih ada di booking");
     assert((await api("/api/admin/dashboard?dealerId=indomobil-jakarta")).status === 401, "tanpa PIN harus 401");
     assert((await api("/api/admin/dashboard?dealerId=indomobil-jakarta", { headers: adminHeaders("sarana-bali") })).status === 403, "dealer lain harus 403");
@@ -187,15 +189,25 @@ async function main() {
   const bookings = [];
   let availabilityRes = null;
 
-  await test("Booking PENDING langsung memakai slot; slot penuh ditolak 409; jam setelah servis tersedia", async () => {
+  await test("Gelombang 09/11/13/15/17 mengikuti jam buka; 4 slot per gelombang dan penuh ditolak 409", async () => {
+    const siliwangi = await api(`/api/dealers/siliwangi-bandung/availability?date=${addDays(today, 8)}&serviceId=diagnostic`);
+    assert(JSON.stringify(siliwangi.json.slots.map((s) => s.time)) === JSON.stringify(["09:00", "11:00", "13:00", "15:00"]), `gelombang Siliwangi salah: ${JSON.stringify(siliwangi.json.slots.map((s) => s.time))}`);
+    const sarana = await api(`/api/dealers/sarana-bali/availability?date=${addDays(today, 8)}&serviceId=diagnostic`);
+    assert(JSON.stringify(sarana.json.slots.map((s) => s.time)) === JSON.stringify(["09:00", "11:00", "13:00", "15:00", "17:00"]), "Sarana Bali (tutup 18:00) harus punya gelombang 17:00");
+
     const first = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
     assert(first.status === 200 && first.json.durationMinutes === 60, `availability gagal: ${first.status}`);
-    assert(first.json.slotCapacity === 5 && first.json.remainingSlots === 5, "kapasitas awal harus 5 slot");
+    assert(first.json.slotCapacity === 4, "kuota per gelombang harus 4");
+    const slotTimes = first.json.slots.map((s) => s.time);
+    assert(slotTimes.every((t) => ["09:00", "11:00", "13:00", "15:00", "17:00"].includes(t)), `jam di luar gelombang: ${JSON.stringify(slotTimes)}`);
+    assert(!slotTimes.includes("17:00"), "Plaza Surabaya tutup <=17:00 sehingga gelombang 17:00 tidak boleh tampil");
     const slot09 = first.json.slots.find((s) => s.time === "09:00");
-    assert(slot09 && slot09.endTime === "10:00" && slot09.remaining === 5 && slot09.available === true, "slot 09:00–10:00 tidak sesuai");
-    assert(first.json.slots.some((s) => s.time === "16:00" && s.endTime === "17:00"), "slot terakhir 60 menit harus 16:00–17:00");
+    assert(slot09 && slot09.remaining === 4 && slot09.available === true, "gelombang 09:00 awal harus sisa 4 slot");
 
-    for (let i = 0; i < 5; i++) {
+    const notWave = await createBooking(motos[0].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "10:00");
+    assert(notWave.status === 422 && notWave.json.field === "timeSlot", `jam 10:00 bukan gelombang harus 422, dapat ${notWave.status}`);
+
+    for (let i = 0; i < 4; i++) {
       const res = await createBooking(motos[i].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "09:00");
       assert(res.status === 201, `booking ke-${i + 1} gagal: ${res.status} ${JSON.stringify(res.json)}`);
       assert(res.json.status === "PENDING" && res.json.booking.status === "PENDING", `status awal harus PENDING, dapat ${res.json.status}`);
@@ -206,18 +218,21 @@ async function main() {
 
     availabilityRes = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
     const slotAfter = availabilityRes.json.slots.find((s) => s.time === "09:00");
-    assert(slotAfter.remaining === 0 && slotAfter.available === false, "PENDING harus langsung mengurangi sisa slot");
-    assert(availabilityRes.json.remainingSlots === 0 && availabilityRes.json.peakUsedSlots === 5, "ringkasan slot terpakai tidak sesuai");
-    assert(availabilityRes.json.pendingBookings === 5 && availabilityRes.json.activeBookings === 5, "hitungan booking PENDING tidak sesuai");
+    assert(slotAfter.booked === 4 && slotAfter.remaining === 0 && slotAfter.available === false, "PENDING harus langsung memenuhi kuota gelombang");
+    assert(availabilityRes.json.maxWaveUsed === 4, "pemakaian gelombang maksimum harus 4");
+    assert(availabilityRes.json.pendingBookings === 4 && availabilityRes.json.activeBookings === 4, "hitungan booking PENDING tidak sesuai");
 
     const rejected = await createBooking(motos[5].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "09:00");
-    assert(rejected.status === 409, `booking saat slot penuh harus 409, dapat ${rejected.status}`);
+    assert(rejected.status === 409, `booking saat gelombang penuh harus 409, dapat ${rejected.status}`);
     assert((await api("/api/bookings")).json.bookings.some((b) => b.motorcycle.id === motos[5].motorcycleId && b.date === plazaDate) === false, "booking yang ditolak tidak boleh tersimpan");
 
-    const slot10 = availabilityRes.json.slots.find((s) => s.time === "10:00");
-    assert(slot10 && slot10.endTime === "11:00" && slot10.remaining === 5 && slot10.available === true, "jam setelah servis harus tersedia kembali");
-    const nextHour = await createBooking(motos[5].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "10:00");
-    assert(nextHour.status === 201 && nextHour.json.booking.status === "PENDING", "booking di jam berikutnya harus berhasil");
+    const slot11 = availabilityRes.json.slots.find((s) => s.time === "11:00");
+    assert(slot11 && slot11.remaining === 4 && slot11.available === true, "gelombang 11:00 harus tetap punya kuota terpisah");
+    const nextWave = await createBooking(motos[5].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "11:00");
+    assert(nextWave.status === 201 && nextWave.json.booking.status === "PENDING", "booking di gelombang berikutnya harus berhasil");
+
+    const lateAtSiliwangi = await createBooking(motos[6].motorcycleId, "siliwangi-bandung", "diagnostic", addDays(today, 9), "17:00");
+    assert(lateAtSiliwangi.status === 422, `gelombang 17:00 di dealer tutup 17:00 harus 422, dapat ${lateAtSiliwangi.status}`);
   });
 
   await test("Konfirmasi/Pending tetap memegang slot; CANCELLED wajib alasan dan melepas slot", async () => {
@@ -230,7 +245,7 @@ async function main() {
     assert(reConfirm.status === 200 && reConfirm.json.booking.status === "CONFIRMED", "konfirmasi ulang gagal");
 
     let avail = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
-    assert(avail.json.slots.find((s) => s.time === "09:00").remaining === 0, "konfirmasi/pending tidak boleh melepas slot");
+    assert(avail.json.slots.find((s) => s.time === "09:00").remaining === 0, "konfirmasi/pending tidak boleh melepas kuota gelombang");
 
     assert((await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "CANCELLED" })).status === 422, "cancel tanpa alasan harus 422");
     const cancelling = await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "CANCELLED", reason: "Suku cadang tidak tersedia di dealer." });
@@ -238,38 +253,38 @@ async function main() {
     assert(cancelling.json.booking.statusReason === "Suku cadang tidak tersedia di dealer.", "alasan cancel tidak tersimpan");
 
     avail = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
-    assert(avail.json.slots.find((s) => s.time === "09:00").remaining === 1, "cancel harus melepas 1 slot");
+    assert(avail.json.slots.find((s) => s.time === "09:00").remaining === 1, "cancel harus melepas 1 slot pada gelombangnya");
     const refill = await createBooking(motos[6].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "09:00");
     assert(refill.status === 201, "slot yang dilepas harus bisa dipesan lagi");
     assert((await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "CONFIRMED" })).status === 409, "CANCELLED tidak boleh dikonfirmasi lagi");
     assert((await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "IN_PROGRESS" })).status === 409, "CANCELLED tidak boleh mulai dikerjakan");
   });
 
-  await test("Admin: ketersediaan slot 7 hari ke depan menghitung booking PENDING dan jam sibuk", async () => {
+  await test("Admin: ketersediaan slot 7 hari ke depan menghitung kuota per gelombang", async () => {
     const range = await api("/api/admin/availability?dealerId=plaza-surabaya&from=" + plazaDate + "&days=7&serviceId=diagnostic", { headers: adminHeaders("plaza-surabaya") });
     assert(range.status === 200 && range.json.dates.length === 7, `range availability gagal: ${range.status}`);
     const day = range.json.dates[0];
-    assert(day.date === plazaDate && day.slotCapacity === 5, "data tanggal pertama tidak sesuai");
-    assert(day.pendingBookings === 5 && day.confirmedBookings === 1 && day.activeBookings === 6, `komposisi status salah: ${JSON.stringify({ p: day.pendingBookings, c: day.confirmedBookings, a: day.activeBookings })}`);
-    assert(day.peakUsedSlots === 5 && day.remainingSlots === 0, "puncak/sisa slot tanggal penuh tidak sesuai");
-    const block09 = day.hourly.find((b) => b.hour === "09:00");
-    const block10 = day.hourly.find((b) => b.hour === "10:00");
-    assert(block09 && block09.used === 5 && block09.full === true, "blok jam 09:00 harus penuh");
-    assert(block10 && block10.used === 1 && block10.full === false, "blok jam 10:00 harus terisi 1 slot");
+    assert(day.date === plazaDate && day.slotCapacity === 4, "data tanggal pertama tidak sesuai");
+    assert(day.pendingBookings === 4 && day.confirmedBookings === 1 && day.activeBookings === 5, `komposisi status salah: ${JSON.stringify({ p: day.pendingBookings, c: day.confirmedBookings, a: day.activeBookings })}`);
+    assert(day.maxWaveUsed === 4 && day.remainingSlots === day.totalSlots - 5, "pemakaian/sisa slot harian tidak sesuai");
+    const slot09 = day.slots.find((s) => s.time === "09:00");
+    const slot11 = day.slots.find((s) => s.time === "11:00");
+    assert(slot09 && slot09.booked === 4 && slot09.available === false, "gelombang 09:00 di ringkasan admin harus penuh");
+    assert(slot11 && slot11.booked === 1 && slot11.available === true && slot11.remaining === 3, "gelombang 11:00 di ringkasan admin harus terpakai 1/4");
     assert((await api("/api/admin/availability?dealerId=plaza-surabaya&days=7")).status === 401, "tanpa PIN harus 401");
     assert((await api("/api/admin/availability?dealerId=plaza-surabaya&days=7", { headers: adminHeaders("sarana-bali") })).status === 403, "dealer lain harus 403");
   });
 
-  await test("Pilihan jam realistis sesuai durasi servis & Status Confirmed → Sedang dikerjakan → Selesai", async () => {
+  await test("Gelombang tetap & durasi informasi; Status Confirmed → Sedang dikerjakan → Selesai", async () => {
     const targetDate = addDays(today, 6);
     const availGeneral = await api(`/api/dealers/anak-elang-jakarta/availability?date=${targetDate}&serviceId=general-service`);
     assert(availGeneral.json.durationMinutes === 120, "durasi general-service harus 120 menit");
-    assert(availGeneral.json.slots.some((s) => s.time === "15:00" && s.endTime === "17:00"), "slot 120 menit terakhir harus 15:00–17:00");
-    assert(!availGeneral.json.slots.some((s) => s.time === "16:00"), "slot 16:00 tidak boleh ada untuk layanan 120 menit");
+    assert(availGeneral.json.slots.some((s) => s.time === "11:00"), "gelombang 11:00 harus tersedia");
+    assert(!availGeneral.json.slots.some((s) => s.time === "17:00"), "Anak Elang tutup <=17:00 sehingga 17:00 tidak tampil");
     const tooLate = await createBooking(motos[0].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "16:00");
-    assert(tooLate.status === 422 && tooLate.json.field === "timeSlot", `jam melewati tutup harus 422, dapat ${tooLate.status}`);
+    assert(tooLate.status === 422 && tooLate.json.field === "timeSlot", `jam di luar gelombang harus 422, dapat ${tooLate.status}`);
 
-    const created = await createBooking(motos[0].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "10:00");
+    const created = await createBooking(motos[0].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "11:00");
     assert(created.status === 201, `booking layanan 120 menit gagal: ${created.status} ${JSON.stringify(created.json)}`);
     const id = created.json.booking.id;
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "IN_PROGRESS" })).status === 409, "PENDING tidak boleh langsung dikerjakan");

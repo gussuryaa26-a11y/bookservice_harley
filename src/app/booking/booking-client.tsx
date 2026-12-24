@@ -85,8 +85,10 @@ interface DealerAvailability {
   serviceName: string | null;
   durationMinutes: number;
   slotCapacity: number;
+  totalWaves: number;
+  totalSlots: number;
   activeBookings: number;
-  peakUsedSlots: number;
+  maxWaveUsed: number;
   remainingSlots: number;
   isClosed: boolean;
   hours: [string, string] | null;
@@ -646,7 +648,7 @@ function BookingWizard() {
                                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                           {recommended && <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] text-[color:var(--success)]"><Star size={11} fill="currentColor" aria-hidden="true" /> Rekomendasi #{index + 1}</span>}
                                           {otherIsland && <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[color:var(--warning-text)]">Luar pulau</span>}
-                                          {distance !== null ? <span className="text-[10px] font-medium text-ink-3">± {formatDistanceKm(distance)} dari rumah</span> : <span className="text-[10px] text-ink-3">kapasitas {dealer.slotCapacity} slot</span>}
+                                          {distance !== null ? <span className="text-[10px] font-medium text-ink-3">± {formatDistanceKm(distance)} dari rumah</span> : <span className="text-[10px] text-ink-3">{dealer.slotCapacity} slot per gelombang</span>}
                                         </span>
                                       </span>
                                     </span>
@@ -740,7 +742,7 @@ function BookingWizard() {
                       <div className="border border-line bg-base p-[var(--space-s)]">
                         <p className="font-semibold text-ink">{formatDateLong(date)}</p>
                         <p className="mt-1 text-[length:var(--step--1)] text-ink-2">
-                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} WIB · kapasitas ${availability.slotCapacity} slot bersamaan · durasi layanan ${availability.durationMinutes} menit.` : "Jadwal belum tersedia."}
+                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} WIB · ${availability.totalWaves} gelombang · ${availability.slotCapacity} slot per gelombang · estimasi layanan ${availability.durationMinutes} menit.` : "Jadwal belum tersedia."}
                         </p>
                         {!availabilityLoading && availability?.isClosed && (
                           <div className="mt-[var(--space-xs)]">
@@ -763,29 +765,29 @@ function BookingWizard() {
                   </fieldset>
 
                   <fieldset>
-                    <legend className="field-label mb-[var(--space-2xs)]">3. Slot jam kedatangan</legend>
+                    <legend className="field-label mb-[var(--space-2xs)]">3. Gelombang jam mulai</legend>
                     <p id="slot-hint" className="field-hint mb-[var(--space-xs)]">
-                      Pilihan jam mengikuti estimasi durasi servis {availability?.durationMinutes ?? selectedService?.durationMinutes ?? 0} menit. Sisa slot dihitung dari booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan). Slot yang penuh tidak dapat dipilih.
+                      Pilih salah satu gelombang jam mulai. Setiap gelombang menerima maksimal {availability?.slotCapacity ?? 4} slot. Estimasi durasi layanan {availability?.durationMinutes ?? selectedService?.durationMinutes ?? 0} menit. Booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya; gelombang penuh tidak dapat dipilih.
                     </p>
                     {availabilityLoading ? (
-                      <div className="flex flex-wrap gap-[var(--space-2xs)]" role="status" aria-label="Memuat slot jam">
-                        {[0, 1, 2, 3, 4, 5].map((n) => <div key={n} className="skeleton h-[52px] w-[132px]" />)}
+                      <div className="flex flex-wrap gap-[var(--space-2xs)]" role="status" aria-label="Memuat gelombang jam mulai">
+                        {[0, 1, 2, 3, 4].map((n) => <div key={n} className="skeleton h-[52px] w-[108px]" />)}
                       </div>
                     ) : availability && !availability.isClosed && availability.slots.length > 0 ? (
                       <>
                         {availability.slots.every((s) => !s.available) && (
                           <p className="mb-[var(--space-xs)] flex items-start gap-1.5 border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--danger-text)]" role="status">
-                            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua slot pada tanggal ini sudah penuh. Pilih tanggal lain atau kembali ke langkah 1 untuk mengganti dealer.
+                            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua gelombang pada tanggal ini sudah penuh. Pilih tanggal lain atau kembali ke langkah 1 untuk mengganti dealer.
                           </p>
                         )}
                         <div className="flex flex-wrap gap-[var(--space-2xs)]" role="group" aria-labelledby="slot-legend" aria-describedby="slot-hint">
-                          <span id="slot-legend" className="sr-only">Pilih jam kedatangan</span>
+                          <span id="slot-legend" className="sr-only">Pilih gelombang jam mulai</span>
                           {availability.slots.map((slot) => {
                             const active = timeSlot === slot.time;
                             const full = !slot.available;
                             return (
-                              <button key={slot.time} type="button" className="chip min-w-[132px] flex-col items-start gap-0.5 py-1.5 font-mono text-[length:var(--step-0)]" aria-pressed={active} disabled={full} onClick={() => { setTimeSlot(slot.time); setSubmitError(""); }}>
-                                <span className={full ? "line-through opacity-70" : ""}>{slot.time}–{slot.endTime}</span>
+                              <button key={slot.time} type="button" className="chip min-w-[108px] flex-col items-start gap-0.5 py-1.5 font-mono text-[length:var(--step-0)]" aria-pressed={active} disabled={full} title={`Estimasi selesai ${slot.endTime}`} onClick={() => { setTimeSlot(slot.time); setSubmitError(""); }}>
+                                <span className={full ? "line-through opacity-70" : ""}>{slot.time}</span>
                                 <span className={`font-sans text-[length:var(--step--2)] font-medium ${full ? "text-[color:var(--danger-text)]" : "opacity-70"}`}>{full ? "penuh" : `${slot.remaining} slot tersisa`}</span>
                               </button>
                             );
@@ -793,9 +795,9 @@ function BookingWizard() {
                         </div>
                       </>
                     ) : !availability?.isClosed ? (
-                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih layanan dan tanggal terlebih dahulu untuk melihat slot jam.</p>
+                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih layanan dan tanggal terlebih dahulu untuk melihat gelombang jam mulai.</p>
                     ) : (
-                      <p className="text-[length:var(--step--1)] text-ink-3">Tidak ada slot karena bengkel tutup pada tanggal ini.</p>
+                      <p className="text-[length:var(--step--1)] text-ink-3">Tidak ada gelombang karena bengkel tutup pada tanggal ini.</p>
                     )}
                   </fieldset>
 

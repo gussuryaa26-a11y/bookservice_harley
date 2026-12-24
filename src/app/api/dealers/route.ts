@@ -65,7 +65,9 @@ export async function GET(request: Request) {
       openNow: isDealerOpenNow(dealer.hoursJson),
       availability: {
         date: availability.date,
-        usedSlots: availability.peakUsedSlots,
+        totalSlots: availability.totalSlots,
+        totalWaves: availability.totalWaves,
+        usedSlots: availability.totalSlots - availability.remainingSlots,
         remainingSlots: availability.remainingSlots,
         activeBookings: availability.activeBookings,
         isClosed: availability.isClosed,

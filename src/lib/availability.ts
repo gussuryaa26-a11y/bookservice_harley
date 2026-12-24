@@ -3,12 +3,8 @@ import {
   ACTIVE_SLOT_STATUSES,
   addDaysKey,
   getDayHours,
-  getHourlyBlocks,
   getServiceEndTime,
-  getSlotsForService,
-  intervalsOverlap,
-  minutesToTime,
-  timeToMinutes,
+  getWaveSlotsForDate,
   toDateKey,
 } from "@/lib/constants";
 
@@ -22,60 +18,31 @@ export interface AvailabilitySlot {
   available: boolean;
 }
 
-export interface HourlyOccupancy {
-  hour: string;
-  endHour: string;
-  used: number;
-  remaining: number;
-  full: boolean;
-}
-
 export interface DealerDateAvailability {
   date: string;
   serviceId: string | null;
   serviceName: string | null;
   durationMinutes: number;
+  /** Kuota slot untuk setiap gelombang jam mulai (saat ini 4 untuk semua dealer). */
   slotCapacity: number;
   isClosed: boolean;
   hours: [string, string] | null;
+  totalWaves: number;
+  totalSlots: number;
   activeBookings: number;
   pendingBookings: number;
   confirmedBookings: number;
   inProgressBookings: number;
-  peakUsedSlots: number;
+  maxWaveUsed: number;
   remainingSlots: number;
   slots: AvailabilitySlot[];
-  hourly: HourlyOccupancy[];
-}
-
-interface ActiveInterval {
-  start: number;
-  end: number;
-  status: string;
-}
-
-function peakConcurrency(intervals: ActiveInterval[]): number {
-  const events: Array<{ t: number; delta: number }> = [];
-  for (const iv of intervals) {
-    events.push({ t: iv.start, delta: 1 });
-    events.push({ t: iv.end, delta: -1 });
-  }
-  // Saat satu servis selesai dan servis lain mulai pada menit yang sama, tidak dianggap overlap.
-  events.sort((a, b) => (a.t === b.t ? a.delta - b.delta : a.t - b.t));
-  let current = 0;
-  let peak = 0;
-  for (const event of events) {
-    current += event.delta;
-    if (current > peak) peak = current;
-  }
-  return peak;
 }
 
 /**
- * Ketersediaan slot dealer pada satu tanggal berdasarkan durasi layanan.
- * Slot terpakai = booking aktif (PENDING, CONFIRMED, IN_PROGRESS) yang rentang waktunya
- * bertumpuk dengan calon slot. Satu booking menempati 1 slot selama durasi servis;
- * setelah servis selesai, slot bisa dipakai booking berikutnya.
+ * Ketersediaan slot dealer pada satu tanggal.
+ * Setiap gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00) punya kuota sendiri
+ * sebesar `dealer.slotCapacity`. Booking aktif (PENDING, CONFIRMED, IN_PROGRESS)
+ * mengurangi kuota gelombangnya masing-masing; durasi layanan hanya informasi estimasi.
  */
 export async function getDealerAvailability(
   db: Db,
@@ -98,40 +65,29 @@ export async function getDealerAvailability(
 
   const active = await db.booking.findMany({
     where: { dealerId, date, status: { in: ACTIVE_SLOT_STATUSES } },
-    select: { timeSlot: true, durationMinutes: true, status: true },
+    select: { timeSlot: true, status: true },
   });
 
-  const intervals: ActiveInterval[] = active.map((b) => {
-    const start = timeToMinutes(b.timeSlot);
-    return { start, end: start + Math.max(15, b.durationMinutes || durationMinutes), status: b.status };
-  });
+  const counts = new Map<string, number>();
+  for (const b of active) counts.set(b.timeSlot, (counts.get(b.timeSlot) ?? 0) + 1);
 
-  const peakUsedSlots = isClosed ? 0 : peakConcurrency(intervals);
-  const remainingSlots = isClosed ? 0 : Math.max(0, slotCapacity - peakUsedSlots);
-
-  const validStarts = isClosed ? [] : getSlotsForService(dealer.hoursJson, date, durationMinutes);
-  const slots: AvailabilitySlot[] = validStarts.map((time) => {
-    const start = timeToMinutes(time);
-    const end = start + durationMinutes;
-    const booked = intervals.filter((iv) => intervalsOverlap(start, end, iv.start, iv.end)).length;
+  const waveTimes = isClosed ? [] : getWaveSlotsForDate(dealer.hoursJson, date);
+  const slots: AvailabilitySlot[] = waveTimes.map((time) => {
+    const booked = counts.get(time) ?? 0;
     const remaining = Math.max(0, slotCapacity - booked);
     return {
       time,
-      endTime: minutesToTime(end),
+      endTime: getServiceEndTime(time, durationMinutes),
       booked,
       remaining,
       available: remaining > 0,
     };
   });
 
-  const blocks = isClosed ? [] : getHourlyBlocks(dealer.hoursJson, date);
-  const hourly: HourlyOccupancy[] = blocks.map(({ hour, endHour }) => {
-    const start = timeToMinutes(hour);
-    const end = timeToMinutes(endHour);
-    const used = intervals.filter((iv) => intervalsOverlap(start, end, iv.start, iv.end)).length;
-    const remaining = Math.max(0, slotCapacity - used);
-    return { hour, endHour, used, remaining, full: remaining === 0 };
-  });
+  const totalWaves = waveTimes.length;
+  const totalSlots = totalWaves * slotCapacity;
+  const remainingSlots = slots.reduce((sum, s) => sum + s.remaining, 0);
+  const maxWaveUsed = slots.reduce((max, s) => Math.max(max, s.booked), 0);
 
   return {
     date,
@@ -141,14 +97,15 @@ export async function getDealerAvailability(
     slotCapacity,
     isClosed,
     hours: dayHours,
+    totalWaves,
+    totalSlots,
     activeBookings: active.length,
     pendingBookings: active.filter((b) => b.status === "PENDING").length,
     confirmedBookings: active.filter((b) => b.status === "CONFIRMED").length,
     inProgressBookings: active.filter((b) => b.status === "IN_PROGRESS").length,
-    peakUsedSlots,
+    maxWaveUsed,
     remainingSlots,
     slots,
-    hourly,
   };
 }
 

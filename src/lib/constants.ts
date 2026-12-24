@@ -229,44 +229,39 @@ export function minutesToTime(value: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/** Jam selesai servis berdasarkan jam mulai + estimasi durasi layanan. */
+/** Jam selesai servis berdasarkan jam mulai + estimasi durasi layanan (informasi estimasi). */
 export function getServiceEndTime(start: string, durationMinutes: number): string {
   return minutesToTime(timeToMinutes(start) + Math.max(15, durationMinutes));
 }
 
-/** Apakah dua rentang waktu [mulai, selesai) saling bertumpuk? */
-export function intervalsOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
-  return startA < endB && startB < endA;
-}
+/** Gelombang jam mulai servis tetap yang dipakai seluruh dealer. */
+export const SLOT_TIMES = ["09:00", "11:00", "13:00", "15:00", "17:00"] as const;
+
+/** Lama satu gelombang servis untuk menentukan gelombang yang sedang berjalan (2 jam). */
+export const WAVE_DURATION_MINUTES = 120;
 
 /**
- * Pilihan jam mulai servis yang realistis untuk durasi layanan tertentu.
- * Kandidat dimulai tiap 30 menit sejak jam buka dan harus selesai sebelum/tepat saat dealer tutup.
+ * Gelombang servis yang valid pada suatu tanggal: hanya jam mulai yang masih berada di dalam
+ * jam operasional dealer (jam mulai >= buka dan < tutup).
  */
-export function getSlotsForService(hoursJson: string, dateKey: string, durationMinutes: number): string[] {
+export function getWaveSlotsForDate(hoursJson: string, dateKey: string): string[] {
   const dayHours = getDayHours(hoursJson, dateKey);
   if (!dayHours) return [];
   const open = timeToMinutes(dayHours[0]);
   const close = timeToMinutes(dayHours[1]);
-  const duration = Math.max(15, durationMinutes);
-  const slots: string[] = [];
-  for (let t = open; t + duration <= close; t += 30) {
-    slots.push(minutesToTime(t));
-  }
-  return slots;
+  return SLOT_TIMES.filter((time) => {
+    const t = timeToMinutes(time);
+    return t >= open && t < close;
+  });
 }
 
-/** Blok jam 60 menit (mis. 09:00–10:00) sepanjang jam operasional untuk ringkasan keterisian. */
-export function getHourlyBlocks(hoursJson: string, dateKey: string): Array<{ hour: string; endHour: string }> {
-  const dayHours = getDayHours(hoursJson, dateKey);
-  if (!dayHours) return [];
-  const open = timeToMinutes(dayHours[0]);
-  const close = timeToMinutes(dayHours[1]);
-  const blocks: Array<{ hour: string; endHour: string }> = [];
-  for (let t = open; t < close; t += 60) {
-    blocks.push({ hour: minutesToTime(t), endHour: minutesToTime(Math.min(t + 60, close)) });
+/** Gelombang yang sedang berjalan pada menit tertentu (WIB), atau null bila di luar gelombang. */
+export function getActiveWaveAt(minutes: number): string | null {
+  for (const time of SLOT_TIMES) {
+    const start = timeToMinutes(time);
+    if (minutes >= start && minutes < start + WAVE_DURATION_MINUTES) return time;
   }
-  return blocks;
+  return null;
 }
 
 export function summarizeHours(hoursJson: string): string {

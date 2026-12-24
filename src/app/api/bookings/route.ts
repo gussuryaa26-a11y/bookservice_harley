@@ -47,8 +47,8 @@ export async function GET(request: Request) {
 /**
  * POST /api/bookings — buat booking baru.
  * - Booking baru selalu berstatus PENDING (menunggu keputusan Admin Dealer).
- * - PENDING langsung memesan/menempati slot selama durasi servis.
- * - Slot dihitung dari rentang waktu servis; bila seluruh kapasitas slot terpakai, booking ditolak 409.
+ * - PENDING langsung memesan/menempati kuota gelombang jam mulai.
+ * - Setiap gelombang (09:00, 11:00, 13:00, 15:00, 17:00 yang masih dalam jam buka) punya kuota `slotCapacity`.
  */
 export async function POST(request: Request) {
   const sessionRider = await getRiderSession();
@@ -105,14 +105,14 @@ export async function POST(request: Request) {
       const slot = availability.slots.find((s) => s.time === timeSlot);
       if (!slot) {
         throw new ApiError(
-          `Jam mulai ${timeSlot} tidak tersedia untuk durasi layanan ${availability.durationMinutes} menit pada jam bengkel dealer ini.`,
+          `Gelombang jam mulai ${timeSlot} tidak tersedia pada jadwal bengkel dealer ini. Pilih salah satu gelombang yang tampil.`,
           422,
           { field: "timeSlot" },
         );
       }
       if (!slot.available) {
         throw new ApiError(
-          `Slot pukul ${slot.time}–${slot.endTime} sudah penuh (${availability.slotCapacity} slot terpakai). Pilih jam atau tanggal lain.`,
+          `Gelombang pukul ${slot.time} sudah penuh (${availability.slotCapacity} slot terpakai). Pilih gelombang atau tanggal lain.`,
           409,
           { field: "timeSlot" },
         );

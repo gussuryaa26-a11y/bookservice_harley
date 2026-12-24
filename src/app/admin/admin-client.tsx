@@ -184,7 +184,7 @@ function AdminOverview() {
             <div className="card relative overflow-hidden p-[var(--space-m)]">
               <div className="absolute inset-x-0 top-0 h-[3px] bg-accent" aria-hidden="true" />
               <div className="flex items-start justify-between gap-[var(--space-s)]">
-                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Slot terpakai saat ini</dt>
+                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Slot gelombang saat ini</dt>
                 <Gauge size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
               </div>
               <dd className="mt-[var(--space-s)] flex items-baseline gap-1 font-display font-extrabold leading-[0.85]">
@@ -192,11 +192,12 @@ function AdminOverview() {
                 <span className="text-[length:var(--step-4)] text-ink-3">/ {kpis.slotCapacity}</span>
               </dd>
               <dd className="mt-[var(--space-s)]">
-                <div className="progress-track" role="progressbar" aria-label="Pemakaian slot saat ini" aria-valuemin={0} aria-valuemax={kpis.slotCapacity} aria-valuenow={kpis.usedSlotsNow}>
+                <div className="progress-track" role="progressbar" aria-label="Pemakaian slot gelombang saat ini" aria-valuemin={0} aria-valuemax={kpis.slotCapacity} aria-valuenow={kpis.usedSlotsNow}>
                   <div className="progress-fill" style={{ width: `${slotPct}%` }} />
                 </div>
                 <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                  <strong className="font-semibold text-ink">{kpis.remainingSlotsNow}</strong> slot kosong sekarang · puncak hari ini {kpis.peakUsedSlotsToday}/{kpis.slotCapacity} slot
+                  {kpis.currentWave ? <><strong className="font-semibold text-ink">Gelombang {kpis.currentWave}</strong> · {kpis.remainingSlotsNow} slot kosong</> : "Di luar gelombang servis"}
+                  {" · "}<strong className="font-semibold text-ink">{kpis.remainingSlotsToday}</strong> dari {kpis.totalSlotsToday} slot tersisa hari ini
                 </p>
               </dd>
             </div>
@@ -233,10 +234,10 @@ function AdminOverview() {
               <p className="eyebrow">Ketersediaan slot</p>
               <h2 id="slot-range-heading" className="display-lg mt-[var(--space-2xs)]">7 hari ke depan</h2>
               <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                Berdasarkan booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan) sesuai durasi masing-masing servis. Angka jam menunjukkan slot terpakai / kapasitas.
+                Gelombang jam mulai 09:00, 11:00, 13:00, 15:00, dan 17:00 (sesuai jam buka dealer). Booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya masing-masing. Angka menunjukkan slot terpakai / kuota.
               </p>
             </div>
-            <p className="text-[length:var(--step--1)] text-ink-3">Kapasitas dealer: <strong className="font-semibold text-ink">{dealer.slotCapacity} slot bersamaan</strong></p>
+            <p className="text-[length:var(--step--1)] text-ink-3">Kuota per gelombang: <strong className="font-semibold text-ink">{dealer.slotCapacity} slot</strong></p>
           </div>
           {!slotRange ? (
             <div className="mt-[var(--space-m)] grid gap-[var(--space-s)] sm:grid-cols-2 xl:grid-cols-7">
@@ -257,23 +258,23 @@ function AdminOverview() {
                       <>
                         <p className="mt-[var(--space-xs)] flex items-baseline gap-1 font-display font-extrabold leading-none">
                           <span className={`text-[length:var(--step-5)] ${day.remainingSlots === 0 ? "text-[color:var(--danger-text)]" : "text-accent-text"}`}>{day.remainingSlots}</span>
-                          <span className="text-[length:var(--step--1)] font-semibold text-ink-3">/ {day.slotCapacity} slot sisa</span>
+                          <span className="text-[length:var(--step--1)] font-semibold text-ink-3">/ {day.totalSlots} slot sisa</span>
                         </p>
                         <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] leading-snug text-ink-2">
-                          {day.activeBookings} booking aktif · puncak {day.peakUsedSlots} slot
+                          {day.activeBookings} booking aktif · {day.totalWaves} gelombang
                         </p>
                         <p className="mt-0.5 text-[length:var(--step--2)] leading-snug text-ink-3">
                           {day.pendingBookings} pending · {day.confirmedBookings} terkonfirmasi · {day.inProgressBookings} dikerjakan
                         </p>
-                        {fullDay && <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] font-bold uppercase tracking-[0.06em] text-[color:var(--danger-text)]">Semua slot penuh</p>}
+                        {fullDay && <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] font-bold uppercase tracking-[0.06em] text-[color:var(--danger-text)]">Semua gelombang penuh</p>}
                         <div className="mt-auto flex flex-wrap gap-1 border-t border-line pt-[var(--space-xs)]">
-                          {day.hourly.map((block) => (
+                          {day.slots.map((slot) => (
                             <span
-                              key={block.hour}
-                              className={`px-1.5 py-0.5 font-mono text-[10px] leading-none ${block.full ? "bg-[color:var(--danger-bg)] text-[color:var(--danger-text)]" : "bg-base text-ink-2"}`}
-                              title={`${block.hour}–${block.endHour}: ${block.used}/${day.slotCapacity} slot terpakai`}
+                              key={slot.time}
+                              className={`px-1.5 py-0.5 font-mono text-[10px] leading-none ${!slot.available ? "bg-[color:var(--danger-bg)] text-[color:var(--danger-text)]" : "bg-base text-ink-2"}`}
+                              title={`Gelombang ${slot.time}: ${slot.booked}/${day.slotCapacity} slot terpakai`}
                             >
-                              {block.hour.slice(0, 2)} {block.used}/{day.slotCapacity}
+                              {slot.time.slice(0, 2)} {slot.booked}/{day.slotCapacity}
                             </span>
                           ))}
                         </div>

@@ -50,6 +50,8 @@ export interface DealerListItem {
   openNow: boolean;
   availability: {
     date: string;
+    totalSlots: number;
+    totalWaves: number;
     usedSlots: number;
     remainingSlots: number;
     activeBookings: number;
@@ -120,10 +122,12 @@ export interface AdminKpis {
   totalBookings: number;
   monthBookings: number;
   todayBookings: number;
+  currentWave: string | null;
   usedSlotsNow: number;
   slotCapacity: number;
   remainingSlotsNow: number;
-  peakUsedSlotsToday: number;
+  totalSlotsToday: number;
+  remainingSlotsToday: number;
   pendingConfirmation: number;
   pendingToday: number;
   confirmedToday: number;
@@ -158,14 +162,6 @@ export interface AvailabilitySlotItem {
   available: boolean;
 }
 
-export interface HourlyOccupancyItem {
-  hour: string;
-  endHour: string;
-  used: number;
-  remaining: number;
-  full: boolean;
-}
-
 export interface AdminAvailabilityDate {
   date: string;
   serviceId: string | null;
@@ -174,14 +170,15 @@ export interface AdminAvailabilityDate {
   slotCapacity: number;
   isClosed: boolean;
   hours: [string, string] | null;
+  totalWaves: number;
+  totalSlots: number;
   activeBookings: number;
   pendingBookings: number;
   confirmedBookings: number;
   inProgressBookings: number;
-  peakUsedSlots: number;
+  maxWaveUsed: number;
   remainingSlots: number;
   slots: AvailabilitySlotItem[];
-  hourly: HourlyOccupancyItem[];
 }
 
 export interface AdminAvailabilityResponse {

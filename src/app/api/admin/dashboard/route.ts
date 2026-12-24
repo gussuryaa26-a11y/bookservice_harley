@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
   ACTIVE_SLOT_STATUSES,
+  getActiveWaveAt,
+  getWaveSlotsForDate,
   monthKeyJakarta,
   nowInJakarta,
   parseHours,
   summarizeHours,
-  timeToMinutes,
   todayJakartaKey,
 } from "@/lib/constants";
 import { jsonError, requireAdmin } from "@/lib/http";
@@ -38,28 +39,19 @@ export async function GET(request: Request) {
   const activeToday = bookings.filter((b) => b.date === today && ACTIVE_SLOT_STATUSES.includes(b.status));
   const pendingBookings = bookings.filter((b) => b.status === "PENDING");
 
-  // Slot yang sedang terpakai pada jam sekarang (WIB): booking aktif yang rentangnya mencakup waktu sekarang.
-  const usedSlotsNow = activeToday.filter((b) => {
-    const start = timeToMinutes(b.timeSlot);
-    const end = start + Math.max(15, b.durationMinutes || b.service.durationMinutes);
-    return start <= nowMinutes && nowMinutes < end;
-  }).length;
+  const todayWaves = getWaveSlotsForDate(dealer.hoursJson, today);
+  const waveCounts = new Map<string, number>();
+  for (const b of activeToday) waveCounts.set(b.timeSlot, (waveCounts.get(b.timeSlot) ?? 0) + 1);
 
-  // Puncak slot terpakai sepanjang hari ini (sweep line agar servis berurutan tidak dihitung bersamaan).
-  const events: Array<{ t: number; delta: number }> = [];
-  for (const b of activeToday) {
-    const start = timeToMinutes(b.timeSlot);
-    const end = start + Math.max(15, b.durationMinutes || b.service.durationMinutes);
-    events.push({ t: start, delta: 1 });
-    events.push({ t: end, delta: -1 });
-  }
-  events.sort((a, b) => (a.t === b.t ? a.delta - b.delta : a.t - b.t));
-  let running = 0;
-  let peakUsedSlotsToday = 0;
-  for (const event of events) {
-    running += event.delta;
-    if (running > peakUsedSlotsToday) peakUsedSlotsToday = running;
-  }
+  const runningWave = getActiveWaveAt(nowMinutes);
+  const currentWave = runningWave && todayWaves.includes(runningWave) ? runningWave : null;
+  const usedSlotsNow = currentWave ? waveCounts.get(currentWave) ?? 0 : 0;
+  const remainingSlotsNow = Math.max(0, dealer.slotCapacity - usedSlotsNow);
+  const totalSlotsToday = todayWaves.length * dealer.slotCapacity;
+  const remainingSlotsToday = todayWaves.reduce(
+    (sum, wave) => sum + Math.max(0, dealer.slotCapacity - (waveCounts.get(wave) ?? 0)),
+    0,
+  );
 
   return NextResponse.json(
     {
@@ -80,10 +72,12 @@ export async function GET(request: Request) {
         totalBookings: bookings.length,
         monthBookings: bookings.filter((b) => monthKeyJakarta(b.createdAt) === month).length,
         todayBookings: bookings.filter((b) => b.date === today).length,
+        currentWave,
         usedSlotsNow,
         slotCapacity: dealer.slotCapacity,
-        remainingSlotsNow: Math.max(0, dealer.slotCapacity - usedSlotsNow),
-        peakUsedSlotsToday,
+        remainingSlotsNow,
+        totalSlotsToday,
+        remainingSlotsToday,
         pendingConfirmation: pendingBookings.length,
         pendingToday: pendingBookings.filter((b) => b.date === today).length,
         confirmedToday: bookings.filter((b) => b.date === today && b.status === "CONFIRMED").length,

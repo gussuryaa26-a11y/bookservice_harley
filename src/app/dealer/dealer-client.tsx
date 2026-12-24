@@ -226,7 +226,7 @@ export function DealerClient() {
                 <dd className="font-display text-[length:var(--step-5)] font-extrabold leading-none">{data?.summary.totalDealers ?? "—"}</dd>
               </div>
               <div className="border-l border-line pl-[var(--space-m)]">
-                <dt className="mono-label uppercase">Total kapasitas slot</dt>
+                <dt className="mono-label uppercase">Total kapasitas / gelombang</dt>
                 <dd className="font-display text-[length:var(--step-5)] font-extrabold leading-none">{data?.summary.totalSlots ?? "—"}</dd>
               </div>
             </dl>
@@ -453,8 +453,8 @@ export function DealerClient() {
 
               <p className="mt-[var(--space-xs)] flex items-start gap-1.5 text-[length:var(--step--1)] leading-snug text-ink-3">
                 <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                Sisa slot dihitung dari seberapa banyak slot yang terpakai bersamaan pada tanggal terpilih. Booking berstatus
-                Pending, Terkonfirmasi, dan Sedang dikerjakan memakai slot; Selesai dan Dibatalkan tidak.
+                Sisa slot dihitung per gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00 sesuai jam buka dealer). Booking
+                berstatus Pending, Terkonfirmasi, dan Sedang dikerjakan memakai kuota gelombangnya; Selesai dan Dibatalkan tidak.
               </p>
             </section>
 
@@ -488,7 +488,7 @@ export function DealerClient() {
                 <ul className="flex flex-col gap-[var(--space-m)]">
                   {dealers.map((dealer, index) => {
                     const selected = dealer.id === selectedId;
-                    const pct = dealer.slotCapacity > 0 ? Math.round((dealer.availability.remainingSlots / dealer.slotCapacity) * 100) : 0;
+                    const pct = dealer.availability.totalSlots > 0 ? Math.round((dealer.availability.remainingSlots / dealer.availability.totalSlots) * 100) : 0;
                     const closed = dealer.availability.isClosed;
                     return (
                       <li key={dealer.id}>
@@ -566,13 +566,13 @@ export function DealerClient() {
                                       <span className={dealer.availability.remainingSlots === 0 ? "text-[color:var(--danger-text)]" : "text-accent-text"}>
                                         {dealer.availability.remainingSlots}
                                       </span>
-                                      <span className="text-ink-3"> / {dealer.slotCapacity} slot tersedia</span>
+                                      <span className="text-ink-3"> / {dealer.availability.totalSlots} slot tersedia</span>
                                     </>
                                   )}
                                 </p>
                               </div>
                               <p className="text-right text-[length:var(--step--2)] text-ink-3">
-                                Puncak {dealer.availability.usedSlots} slot terpakai
+                                {dealer.availability.totalWaves} gelombang · {dealer.slotCapacity} slot/gelombang
                                 <br />
                                 {dealer.availability.activeBookings} booking aktif
                               </p>
