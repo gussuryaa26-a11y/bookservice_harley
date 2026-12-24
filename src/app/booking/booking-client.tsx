@@ -587,11 +587,11 @@ function BookingWizard() {
                 const done = step > number;
                 return (
                   <li key={label} aria-current={current ? "step" : undefined} className={`relative flex flex-col gap-1 px-[var(--space-xs)] py-[var(--space-s)] sm:flex-row sm:items-center sm:gap-[var(--space-xs)] sm:px-[var(--space-s)] ${index > 0 ? "border-l border-line" : ""} ${current ? "bg-ink text-base" : ""}`}>
-                    <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center font-display text-[length:var(--step-0)] font-extrabold ${current ? "bg-accent text-[#111111]" : done ? "bg-[color:var(--success-bg)] text-[color:var(--success)]" : "border border-line text-ink-3"}`} aria-hidden="true">
+                    <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center font-display text-[length:var(--step-0)] font-extrabold ${current ? "bg-accent text-[color:var(--accent-ink)]" : done ? "bg-[color:var(--success-bg)] text-[color:var(--success)]" : "border border-line text-ink-3"}`} aria-hidden="true">
                       {done ? <Check size={15} /> : number}
                     </span>
                     <span className="min-w-0">
-                      <span className={`block text-[length:var(--step--2)] font-bold uppercase tracking-[0.1em] ${current ? "text-white/60" : "text-ink-3"}`}>Langkah {number}</span>
+                      <span className={`block text-[length:var(--step--2)] font-bold uppercase tracking-[0.1em] ${current ? "text-base opacity-70" : "text-ink-3"}`}>Langkah {number}</span>
                       <span className={`block text-[length:var(--step--1)] font-semibold leading-tight sm:text-[length:var(--step-0)] ${current ? "text-base" : "text-ink"}`}>{label}</span>
                     </span>
                     {current && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-accent" aria-hidden="true" />}
