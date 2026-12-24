@@ -186,8 +186,10 @@ async function main() {
     const dupPlate = await api("/api/motorcycles", { method: "POST", body: { vin: `1HD1KBM19NB${stamp}`, plateNumber: motos[0].plate.toLowerCase(), model: "Test", year: 2023, mileage: 0, sourceType: "ATP" } });
     assert(dupPlate.status === 409 && dupPlate.json.errors.plateNumber, "plat duplikat harus 409");
     assert((await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1KBM19NB111111", year: 2023, mileage: 0, sourceType: "LAIN" } })).status === 422, "sourceType salah harus 422");
-    const unknownVin = await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1ZZZ19NB111111", model: "Isian Manual", year: 2023, mileage: 0, sourceType: "ATP" } });
+    const unknownVin = await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1ZZZ19NB111111", plateNumber: "Z 1111 UNK", model: "Isian Manual", year: 2023, mileage: 0, sourceType: "ATP" } });
     assert(unknownVin.status === 422 && unknownVin.json.errors.vin, "VIN di luar katalog harus 422 dan tidak bisa diisi model manual");
+    const noPlate = await api("/api/motorcycles", { method: "POST", body: { vin: "1HD1KBM19NB222222", model: "Street Glide", year: 2023, mileage: 0, sourceType: "ATP" } });
+    assert(noPlate.status === 422 && noPlate.json.errors.plateNumber, "nomor polisi wajib diisi (422)");
   });
 
   await test("Admin: PIN, scoping dealer, KPI dashboard 5 status tanpa approval/teknisi", async () => {

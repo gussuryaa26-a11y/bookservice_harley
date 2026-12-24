@@ -26,8 +26,8 @@ export function validateMotorcycleInput(input: MotorcycleInput) {
   if (!VIN_REGEX.test(vin)) {
     errors.vin = "VIN harus tepat 17 karakter alfanumerik (huruf kapital & angka).";
   }
-  if (plateNumber && !PLATE_REGEX.test(plateNumber)) {
-    errors.plateNumber = "Nomor polisi 3–12 karakter, hanya huruf, angka, dan spasi.";
+  if (!plateNumber || !PLATE_REGEX.test(plateNumber)) {
+    errors.plateNumber = "Nomor polisi wajib diisi (3–12 karakter huruf, angka, dan spasi).";
   }
   if (VIN_REGEX.test(vin) && !decoded) {
     errors.vin = "VIN belum ada di katalog Harley-Davidson, sehingga model motor tidak dapat diidentifikasi.";

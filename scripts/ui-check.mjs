@@ -145,19 +145,25 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   const stnkInput = page.locator("#stnk-photo");
   if ((await stnkInput.getAttribute("accept")) !== "image/*") throw new Error("Input foto STNK harus menerima gambar");
   await page.fill("#vin", "1HD1GXM16NB677889");
+  await page.waitForTimeout(400);
+  if ((await page.locator("#model").count()) !== 0 || (await page.locator("#year").count()) !== 0) {
+    throw new Error("Kolom data motor tidak boleh tampil sebelum nomor polisi diisi");
+  }
+  await page.fill("#plateNumber", "B 777 DRF");
   await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
+  if ((await page.locator("#vin").count()) !== 0 || (await page.locator("#plateNumber").count()) !== 0) {
+    throw new Error("Kolom VIN/plat harus diganti kolom data motor setelah keduanya valid");
+  }
   const isReadOnly = await page.locator("#model").evaluate((el) => el.readOnly === true);
   if (!isReadOnly) throw new Error("Input model harus read-only");
-  await page.fill("#plateNumber", "B 777 DRF");
   await page.fill("#mileage", "4321");
 
-  // Refresh: draf isian garasi harus dipulihkan.
+  // Refresh: draf isian garasi harus dipulihkan pada tahap data motor.
   await page.waitForTimeout(500);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
-    const vin = document.querySelector("#vin");
-    const plate = document.querySelector("#plateNumber");
-    return vin?.value === "1HD1GXM16NB677889" && plate?.value === "B 777 DRF";
+    const model = document.querySelector("#model");
+    return model?.value === "Street Bob" && document.body.textContent?.includes("B 777 DRF");
   }, { timeout: 10000 });
   const restoredMileage = await page.locator("#mileage").inputValue();
   if (restoredMileage !== "4321") throw new Error(`Draf mileage tidak dipulihkan: ${restoredMileage}`);
@@ -177,6 +183,15 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   await page.waitForTimeout(1200);
   const vinAfterExpiry = await page.locator("#vin").inputValue();
   if (vinAfterExpiry !== "") throw new Error(`Draf kedaluwarsa masih dipulihkan: ${vinAfterExpiry}`);
+
+  // Klik Ubah VIN / plat mengembalikan tahap identitas dengan nilai sebelumnya.
+  await page.fill("#vin", "1HD1GXM16NB677889");
+  await page.fill("#plateNumber", "B 777 DRF");
+  await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
+  await page.getByRole("button", { name: /ubah vin \/ plat/i }).click();
+  await page.waitForFunction(() => document.querySelector("#vin")?.value === "1HD1GXM16NB677889", { timeout: 6000 });
+  const plateStillThere = await page.locator("#plateNumber").inputValue();
+  if (plateStillThere !== "B 777 DRF") throw new Error(`Nilai plat hilang saat kembali ke identitas: ${plateStillThere}`);
 });
 
 await run("Sidebar rider → Booking Saya", async () => {

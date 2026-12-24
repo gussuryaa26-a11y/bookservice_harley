@@ -56,6 +56,14 @@ const EMPTY_FORM: FormState = {
 interface GarageDraft {
   editingId: string | null;
   form: FormState;
+  phase: "identity" | "details";
+  autoAdvance: boolean;
+}
+
+function hasCompleteIdentity(form: FormState): boolean {
+  const vin = normalizeVin(form.vin);
+  const plate = normalizePlate(form.plateNumber);
+  return VIN_REGEX.test(vin) && plate.length >= 3 && plate.length <= 12 && /^[A-Z0-9 ]+$/.test(plate);
 }
 
 interface ExistingMotorcycle {
@@ -91,6 +99,8 @@ function GarageContent() {
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [phase, setPhase] = useState<"identity" | "details">("identity");
+  const [autoAdvance, setAutoAdvance] = useState(true);
 
   const [deleteTarget, setDeleteTarget] = useState<MotorcycleSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -98,7 +108,10 @@ function GarageContent() {
   const formRef = useRef<HTMLDivElement>(null);
   const lookupSeqRef = useRef(0);
 
-  const garageDraft: GarageDraft = useMemo(() => ({ editingId, form }), [editingId, form]);
+  const garageDraft: GarageDraft = useMemo(
+    () => ({ editingId, form, phase, autoAdvance }),
+    [editingId, form, phase, autoAdvance],
+  );
   const {
     restored: draftRestored,
     clear: clearGarageDraft,
@@ -117,7 +130,7 @@ function GarageContent() {
         setEditingId(null);
         setOriginalVin("");
       }
-      setForm({
+      const restoredForm: FormState = {
         vin: String(d.vin ?? ""),
         plateNumber: String(d.plateNumber ?? ""),
         model: String(d.model ?? ""),
@@ -125,7 +138,11 @@ function GarageContent() {
         mileage: String(d.mileage ?? "0"),
         color: String(d.color ?? ""),
         sourceType: d.sourceType === "IU" ? "IU" : "ATP",
-      });
+      };
+      const restoredReady = hasCompleteIdentity(restoredForm);
+      setForm(restoredForm);
+      setPhase(draft.phase === "details" && restoredReady ? "details" : "identity");
+      setAutoAdvance(draft.phase === "details" ? true : restoredReady ? Boolean(draft.autoAdvance) : true);
       setFormErrors({});
       setLookup(null);
       setLookupError("");
@@ -169,6 +186,8 @@ function GarageContent() {
   const startAdd = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setPhase("identity");
+    setAutoAdvance(true);
     setFormErrors({});
     setLookup(null);
     setLookupError("");
@@ -187,6 +206,8 @@ function GarageContent() {
       color: moto.color ?? "",
       sourceType: moto.sourceType === "IU" ? "IU" : "ATP",
     });
+    setPhase(hasCompleteIdentity({ ...EMPTY_FORM, vin: moto.vin, plateNumber: moto.plateNumber ?? "" }) ? "details" : "identity");
+    setAutoAdvance(true);
     setFormErrors({});
     setLookup(null);
     setLookupError("");
@@ -199,10 +220,34 @@ function GarageContent() {
     lookupSeqRef.current += 1;
     setLookupBusy(false);
     setForm(EMPTY_FORM);
+    setPhase("identity");
+    setAutoAdvance(true);
     setFormErrors({});
     setLookup(null);
     setLookupError("");
   };
+
+  const identityReady = hasCompleteIdentity(form);
+  const showDetails = phase === "details" && identityReady && lookup?.source !== "database";
+
+  const changeIdentity = () => {
+    setPhase("identity");
+    setAutoAdvance(false);
+    setLookupError("");
+    window.setTimeout(() => document.getElementById("vin")?.focus({ preventScroll: true }), 60);
+  };
+
+  // Otomatis ganti ke tahap data motor setelah VIN & plat valid (scan maupun manual).
+  useEffect(() => {
+    if (phase === "identity" && autoAdvance && identityReady && lookup?.source !== "database") {
+      setPhase("details");
+    }
+  }, [phase, autoAdvance, identityReady, lookup]);
+
+  // Bila VIN ternyata sudah terdaftar, kembali ke tahap identitas.
+  useEffect(() => {
+    if (lookup?.source === "database" && phase !== "identity") setPhase("identity");
+  }, [lookup, phase]);
 
   const updateField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -341,8 +386,8 @@ function GarageContent() {
     const maxYear = new Date().getFullYear() + 1;
 
     if (!VIN_REGEX.test(vin)) errors.vin = "VIN harus tepat 17 karakter alfanumerik (huruf kapital & angka).";
-    if (plate && (plate.length < 3 || plate.length > 12 || !/^[A-Z0-9 ]+$/.test(plate))) {
-      errors.plateNumber = "Nomor polisi 3–12 karakter, hanya huruf, angka, dan spasi.";
+    if (!plate || plate.length < 3 || plate.length > 12 || !/^[A-Z0-9 ]+$/.test(plate)) {
+      errors.plateNumber = "Nomor polisi wajib diisi (3–12 karakter huruf, angka, dan spasi).";
     }
     if (VIN_REGEX.test(vin) && !decodeVinPrefix(vin)) {
       errors.vin = "VIN belum ada di katalog Harley-Davidson, sehingga model motor tidak dapat diidentifikasi.";
@@ -354,7 +399,13 @@ function GarageContent() {
     setFormErrors(errors);
     const first = Object.keys(errors)[0];
     if (first) {
-      document.getElementById(first)?.focus();
+      if (errors.vin || errors.plateNumber) {
+        setPhase("identity");
+        setAutoAdvance(false);
+        window.setTimeout(() => document.getElementById(first)?.focus(), 0);
+      } else {
+        document.getElementById(first)?.focus();
+      }
       return false;
     }
     return true;
@@ -395,6 +446,8 @@ function GarageContent() {
       toast(editingId ? "Data motor berhasil diperbarui." : `${form.model.trim()} ditambahkan ke garasi Anda.`, "success");
       clearGarageDraft();
       cancelEdit();
+      setPhase("identity");
+      setAutoAdvance(true);
       await load();
     } catch {
       toast("Server tidak dapat dihubungi. Data Anda belum tersimpan — silakan coba lagi.", "error");
@@ -638,6 +691,8 @@ function GarageContent() {
             )}
 
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[var(--space-m)] p-[var(--space-m)]">
+              {!showDetails && (
+                <>
               <StnkScanner onExtract={handleStnkExtract} disabled={saving} />
               <div className="field">
                 <label htmlFor="vin">Nomor rangka (VIN)</label>
@@ -681,9 +736,7 @@ function GarageContent() {
               </div>
 
               <div className="field">
-                <label htmlFor="plateNumber">
-                  Nomor polisi <span className="optional">(opsional)</span>
-                </label>
+                <label htmlFor="plateNumber">Nomor polisi</label>
                 <input
                   id="plateNumber"
                   name="plateNumber"
@@ -696,7 +749,7 @@ function GarageContent() {
                   onChange={(event) => updateField("plateNumber", event.target.value.toUpperCase())}
                   onBlur={(event) => updateField("plateNumber", normalizePlate(event.target.value))}
                   aria-invalid={formErrors.plateNumber ? "true" : undefined}
-                  aria-describedby={inputDescribedBy("plateNumber")}
+                  aria-describedby={inputDescribedBy("plateNumber", "plateNumber-hint")}
                   disabled={saving}
                 />
                 {formErrors.plateNumber && (
@@ -705,6 +758,9 @@ function GarageContent() {
                     {formErrors.plateNumber}
                   </p>
                 )}
+                <p id="plateNumber-hint" className="field-hint">
+                  Wajib diisi. VIN dan nomor polisi yang lengkap akan membuka kolom data motor.
+                </p>
               </div>
 
               <button
@@ -763,13 +819,44 @@ function GarageContent() {
                 </div>
               )}
 
-              {lookup?.source !== "database" && (
+              {identityReady && !autoAdvance && lookup?.source !== "database" && (
+                <button type="button" onClick={() => setPhase("details")} className="btn btn-primary btn-block">
+                  Lanjut ke data motor <ArrowRight size={17} aria-hidden="true" />
+                </button>
+              )}
+              {!identityReady && (
+                <p className="field-hint">
+                  Lengkapi VIN 17 karakter dan nomor polisi — scan STNK atau ketik manual — untuk menampilkan kolom data motor.
+                </p>
+              )}
+                </>
+              )}
+
+              {showDetails && (
                 <>
-                  <div className="flex items-center gap-[var(--space-xs)]">
-                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
-                    <span className="mono-label uppercase">Data motor</span>
-                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center justify-between gap-[var(--space-s)] border border-line bg-base p-[var(--space-s)]">
+                    <div className="min-w-0">
+                      <p className="mono-label uppercase">Identitas motor</p>
+                      <p className="mt-1 break-all font-mono text-[length:var(--step--1)] font-semibold text-ink">
+                        VIN {normalizeVin(form.vin)}
+                      </p>
+                      <p className="mt-0.5 text-[length:var(--step--1)] text-ink-2">
+                        Nomor polisi <span className="font-semibold text-ink">{normalizePlate(form.plateNumber)}</span>
+                      </p>
+                    </div>
+                    <button type="button" onClick={changeIdentity} className="btn btn-ghost btn-sm shrink-0">
+                      <Pencil size={14} aria-hidden="true" /> Ubah VIN / plat
+                    </button>
                   </div>
+
+                  {lookup?.source === "not_found" && (
+                    <div role="status" className="border-l-[3px] border-[color:var(--warning-text)] bg-[color:var(--warning-bg)] p-[var(--space-s)] text-[length:var(--step--1)] leading-snug text-[color:var(--warning-text)]">
+                      <span className="flex items-start gap-1.5 font-semibold">
+                        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        {lookup.message}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="field">
                     <label htmlFor="model">
@@ -891,21 +978,19 @@ function GarageContent() {
                     </div>
                     <p className="field-hint mt-[var(--space-2xs)]">Keduanya diterima dan dilayani di seluruh dealer resmi.</p>
                   </fieldset>
-                </>
-              )}
 
-              {lookup?.source !== "database" && (
-                <div className="flex flex-col gap-[var(--space-2xs)]">
-                  <button type="submit" className="btn btn-primary btn-block" aria-busy={saving} disabled={saving}>
-                    {saving ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : editingId ? <CheckCircle2 size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
-                    {saving ? "Menyimpan…" : editingId ? "Simpan perubahan" : "Simpan ke garasi"}
-                  </button>
-                  {editingId && (
-                    <button type="button" onClick={cancelEdit} className="btn btn-ghost btn-block" disabled={saving}>
-                      Batalkan edit
+                  <div className="flex flex-col gap-[var(--space-2xs)]">
+                    <button type="submit" className="btn btn-primary btn-block" aria-busy={saving} disabled={saving}>
+                      {saving ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : editingId ? <CheckCircle2 size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
+                      {saving ? "Menyimpan…" : editingId ? "Simpan perubahan" : "Simpan ke garasi"}
                     </button>
-                  )}
-                </div>
+                    {editingId && (
+                      <button type="button" onClick={cancelEdit} className="btn btn-ghost btn-block" disabled={saving}>
+                        Batalkan edit
+                      </button>
+                    )}
+                  </div>
+                </>
               )}
             </form>
 
