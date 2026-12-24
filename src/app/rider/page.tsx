@@ -13,7 +13,6 @@ import {
   MapPin,
   Plus,
   RefreshCw,
-  ScanLine,
   Wrench,
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
@@ -202,8 +201,8 @@ function RiderHome() {
               )}
             </section>
 
-            <div className="mt-[var(--space-xl)] grid gap-[var(--space-l)] lg:grid-cols-12">
-              <section className="lg:col-span-8" aria-labelledby="garasi-singkat-heading">
+            <div className="mt-[var(--space-xl)]">
+              <section aria-labelledby="garasi-singkat-heading">
                 <div className="flex items-end justify-between gap-[var(--space-s)]">
                   <div>
                     <p className="eyebrow">Garasi digital</p>
@@ -242,34 +241,6 @@ function RiderHome() {
                   ))}
                 </ul>
               </section>
-
-              <aside className="lg:col-span-4">
-                <div className="card overflow-hidden">
-                  <div className="h-[3px] bg-accent" aria-hidden="true" />
-                  <div className="p-[var(--space-m)]">
-                    <p className="eyebrow eyebrow-plain">Alur booking</p>
-                    <h2 className="mt-[var(--space-2xs)] font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Dari kirim sampai selesai</h2>
-                    <ol className="mt-[var(--space-m)] flex flex-col gap-[var(--space-s)]">
-                      {[
-                        { icon: ScanLine, title: "Kirim booking", text: "Pilih motor, dealer, layanan, dan slot. Status awal Pending." },
-                        { icon: Clock, title: "Keputusan dealer", text: "Admin memilih konfirmasi, tetap pending, atau batalkan sesuai ketersediaan suku cadang." },
-                        { icon: Wrench, title: "Datang & selesai", text: "Saat motor mulai dikerjakan status berubah menjadi Sedang dikerjakan, lalu Selesai setelah pengerjaan tuntas." },
-                      ].map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <li key={item.title} className="flex items-start gap-[var(--space-s)]">
-                            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-base text-accent-text" aria-hidden="true"><Icon size={17} /></span>
-                            <div>
-                              <p className="font-semibold leading-tight text-ink">{item.title}</p>
-                              <p className="mt-0.5 text-[length:var(--step--1)] leading-snug text-ink-2">{item.text}</p>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </div>
-                </div>
-              </aside>
             </div>
           </>
         )}
