@@ -721,7 +721,7 @@ function GarageContent() {
                   }}
                   onBlur={(event) => updateField("vin", normalizeVin(event.target.value))}
                   aria-invalid={formErrors.vin ? "true" : undefined}
-                  aria-describedby={inputDescribedBy("vin", "vin-hint")}
+                  aria-describedby={inputDescribedBy("vin")}
                   disabled={saving}
                 />
                 {formErrors.vin && (
@@ -730,9 +730,6 @@ function GarageContent() {
                     {formErrors.vin}
                   </p>
                 )}
-                <p id="vin-hint" className="field-hint">
-                  Tepat 17 karakter huruf &amp; angka. Spasi dan huruf kecil dirapikan otomatis.
-                </p>
               </div>
 
               <div className="field">
@@ -749,7 +746,7 @@ function GarageContent() {
                   onChange={(event) => updateField("plateNumber", event.target.value.toUpperCase())}
                   onBlur={(event) => updateField("plateNumber", normalizePlate(event.target.value))}
                   aria-invalid={formErrors.plateNumber ? "true" : undefined}
-                  aria-describedby={inputDescribedBy("plateNumber", "plateNumber-hint")}
+                  aria-describedby={inputDescribedBy("plateNumber")}
                   disabled={saving}
                 />
                 {formErrors.plateNumber && (
@@ -758,9 +755,6 @@ function GarageContent() {
                     {formErrors.plateNumber}
                   </p>
                 )}
-                <p id="plateNumber-hint" className="field-hint">
-                  Wajib diisi. VIN dan nomor polisi yang lengkap akan membuka kolom data motor.
-                </p>
               </div>
 
               <button
@@ -823,11 +817,6 @@ function GarageContent() {
                 <button type="button" onClick={() => setPhase("details")} className="btn btn-primary btn-block">
                   Lanjut ke data motor <ArrowRight size={17} aria-hidden="true" />
                 </button>
-              )}
-              {!identityReady && (
-                <p className="field-hint">
-                  Lengkapi VIN 17 karakter dan nomor polisi — scan STNK atau ketik manual — untuk menampilkan kolom data motor.
-                </p>
               )}
                 </>
               )}
