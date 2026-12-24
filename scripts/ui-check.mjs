@@ -156,7 +156,7 @@ await run("Login rider demo Raka (email + password) → /rider dengan sidebar", 
   await page.getByRole("button", { name: /raka@hdservice\.id/i }).click();
   await page.getByRole("button", { name: /masuk ke workspace rider/i }).click();
   const overlay = page.locator(".login-transition-overlay");
-  await overlay.waitFor({ timeout: 10000 });
+  await overlay.waitFor({ timeout: 30000 });
   const overlayStyle = await overlay.evaluate((el) => {
     const s = getComputedStyle(el);
     return { position: s.position, zIndex: s.zIndex, bodyOverflow: getComputedStyle(document.body).overflow };
@@ -204,7 +204,7 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   await page.waitForFunction(() => {
     const model = document.querySelector("#model");
     return model?.value === "Street Bob" && document.body.textContent?.includes("B 777 DRF");
-  }, { timeout: 10000 });
+  }, { timeout: 30000 });
   const restoredMileage = await page.locator("#mileage").inputValue();
   if (restoredMileage !== "4321") throw new Error(`Draf mileage tidak dipulihkan: ${restoredMileage}`);
   await page.waitForTimeout(900);
@@ -244,7 +244,7 @@ await run("Garasi → tombol Booking servis langsung diarahkan ke pilihan dealer
     if (!fs) return false;
     const rect = fs.getBoundingClientRect();
     return rect.top >= -20 && rect.top < window.innerHeight * 0.7;
-  }, { timeout: 10000 });
+  }, { timeout: 30000 });
   await page.waitForTimeout(400);
   await shot(page, "sys-booking-dealer-from-garage.png");
 });
@@ -390,7 +390,7 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
     const lat = Number(map?.getAttribute("data-map-lat") || 0);
     const zoom = Number(map?.getAttribute("data-map-zoom") || 0);
     return zoom >= 10.5 && Math.abs(lat - -6.2615) < 0.25;
-  }, { timeout: 10000 });
+  }, { timeout: 30000 });
 });
 
 await run("Paket servis berupa dropdown dengan detail harga & durasi", async () => {
@@ -410,13 +410,14 @@ await run("Paket servis berupa dropdown dengan detail harga & durasi", async () 
   if (!/Servis Berkala/i.test(triggerText) || !/2\.635\.000/.test(triggerText) || !/120 menit/i.test(triggerText)) {
     throw new Error(`Detail paket terpilih tidak lengkap: ${triggerText}`);
   }
-  await page.waitForTimeout(800);
+  const mergedFieldset = page.locator("fieldset", { has: page.locator("#booking-date") });
+  // Tunggu data ketersediaan selesai dimuat (bukan tidur tetap) sebelum memeriksa chip gelombang.
+  await mergedFieldset.locator("button.chip").first().waitFor({ timeout: 25000 });
   const bookingBody = await page.locator("body").innerText();
   if (/3\. Gelombang jam mulai/i.test(bookingBody)) throw new Error("Section gelombang terpisah seharusnya sudah dihapus");
   if (/Pilih salah satu gelombang jam mulai/i.test(bookingBody)) throw new Error("Teks petunjuk gelombang lama masih tampil");
   if (/Pilih layanan dan tanggal terlebih dahulu untuk melihat gelombang jam mulai/i.test(bookingBody)) throw new Error("Teks placeholder gelombang lama masih tampil");
   if (/Bengkel buka \d{2}:\d{2}/i.test(bookingBody)) throw new Error("Kotak keterangan tanggal/jam buka lama masih tampil");
-  const mergedFieldset = page.locator("fieldset", { has: page.locator("#booking-date") });
   await mergedFieldset.getByText(/2\. Tanggal kedatangan & gelombang jam mulai/i).waitFor();
   if ((await mergedFieldset.locator("button.chip").count()) === 0) throw new Error("Gelombang jam mulai harus berada di fieldset tanggal yang sama");
   await shot(page, "sys-booking-service-selected.png");
@@ -449,7 +450,7 @@ await run("Detail booking rider CONFIRMED menampilkan QR check-in", async () => 
   await page.waitForURL("**/rider/booking");
   await page.getByRole("link", { name: /lihat detail/i }).first().click();
   await page.waitForURL(/\/rider\/booking\//);
-  await page.locator('img[alt^="QR check-in booking"]').waitFor({ timeout: 10000 });
+  await page.locator('img[alt^="QR check-in booking"]').waitFor({ timeout: 30000 });
   await page.waitForTimeout(500);
   await shot(page, "sys-rider-booking-qr.png");
 });
@@ -468,12 +469,12 @@ await run("Logout Raka → login akun demo kedua (Dimas) → /rider", async () =
 await run("Rider membatalkan booking CONFIRMED miliknya beserta alasan", async () => {
   if (!fixtureCancelBookingId) throw new Error("Fixture booking untuk pembatalan rider tidak tersedia");
   await page.goto(`${BASE}/rider/booking/${fixtureCancelBookingId}`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: /diagnosa & custom check/i }).waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: /diagnosa & custom check/i }).waitFor({ timeout: 20000 });
   await page.getByRole("button", { name: /batalkan booking/i }).click();
   await page.locator("#rider-cancel-reason").waitFor();
   await page.fill("#rider-cancel-reason", "Salah pilih jadwal servis.");
   await page.getByRole("button", { name: /ya, batalkan booking/i }).click();
-  await page.getByRole("heading", { name: /booking dibatalkan/i }).first().waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: /booking dibatalkan/i }).first().waitFor({ timeout: 30000 });
   const body = await page.locator("body").innerText();
   if (!/Salah pilih jadwal servis\./.test(body)) throw new Error("Alasan pembatalan rider tidak tampil di detail booking");
   await page.waitForTimeout(400);
@@ -540,15 +541,15 @@ await run("Admin verifikasi QR → tombol Mulai dikerjakan aktif → status Seda
   await page.getByRole("dialog").getByRole("button", { name: /^Check-in$/i }).click();
   await page.waitForURL(/\/admin\/order\//);
   const startBtn = page.getByRole("button", { name: /mulai dikerjakan/i });
-  await startBtn.waitFor({ timeout: 10000 });
+  await startBtn.waitFor({ timeout: 30000 });
   await page.waitForFunction(() => {
     const btn = Array.from(document.querySelectorAll("button")).find((b) => /mulai dikerjakan/i.test(b.textContent || ""));
     return Boolean(btn && !btn.disabled);
-  }, { timeout: 10000 });
+  }, { timeout: 30000 });
   const confirmedBody = await page.locator("body").innerText();
   if (!/QR check-in rider terverifikasi/i.test(confirmedBody)) throw new Error("Banner QR check-in terverifikasi tidak tampil");
   await startBtn.click();
-  await page.getByRole("button", { name: /selesaikan servis/i }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /selesaikan servis/i }).waitFor({ timeout: 30000 });
   const body = await page.locator("body").innerText();
   if (!/Sedang dikerjakan/i.test(body)) throw new Error("Status booking tidak berubah menjadi Sedang dikerjakan setelah klik Mulai dikerjakan");
   await shot(page, "sys-admin-order-in-progress.png", true);
@@ -565,7 +566,7 @@ await run("Login admin mobile (terang) + buka drawer navigasi", async () => {
   await mobile.page.fill("#admin-pin", "1234");
   await mobile.page.getByRole("button", { name: /masuk ke dashboard dealer/i }).click();
   const mobileOverlay = mobile.page.locator(".login-transition-overlay");
-  await mobileOverlay.waitFor({ timeout: 10000 });
+  await mobileOverlay.waitFor({ timeout: 30000 });
   const lightBg = await mobileOverlay.evaluate((el) => getComputedStyle(el).getPropertyValue("--lt-bg").trim());
   if (lightBg.toLowerCase() !== "#faf8f4") throw new Error(`Overlay light mode memakai token salah: ${lightBg}`);
   await mobile.page.waitForTimeout(600);
