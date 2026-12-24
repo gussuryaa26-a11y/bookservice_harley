@@ -71,7 +71,7 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - **Ringkasan Dealer** (`/admin`) — KPI: total booking masuk, **slot gelombang saat ini** / `slotCapacity`, **sisa slot hari ini**, perlu konfirmasi dealer, sedang dikerjakan; bagian **Ketersediaan slot 7 hari ke depan** (per tanggal: booking aktif, total & sisa slot harian, komposisi Pending/Terkonfirmasi/Dikerjakan, dan pemakaian tiap gelombang `09 2/4`, dst.); daftar **Perlu Tindakan**; distribusi 5 status; akses cepat; info dealer.
 - **Antrean Booking** (`/admin/antrean`) — tabel/kartu semua booking, filter 5 status + pencarian tersimpan di URL.
 - **Detail Booking** (`/admin/order/:id`) — info pelanggan/motor, ringkasan harga paket, dan panel aksi sesuai status (Konfirmasi / Pending / Batalkan / Mulai dikerjakan / Selesaikan).
-- **Peta Dealer** (`/dealer`).
+- **Peta Dealer** (`/dealer`) — daftar dealer di samping peta berupa **carousel horizontal 1 kartu** dengan tombol panah kiri/kanan, indikator posisi, dots, swipe sentuh, dan navigasi keyboard; kartu aktif tersinkron dengan pin peta yang dipilih dan filter pencarian mereset posisi carousel.
 
 ### Tema
 - Mode terang & gelap dapat diganti di topbar workspace dan halaman login; pilihan disimpan di `localStorage`.

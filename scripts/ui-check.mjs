@@ -263,6 +263,28 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
   }, { timeout: 10000 });
 });
 
+await run("Peta Dealer: daftar dealer menjadi carousel horizontal dengan panah & filter", async () => {
+  await page.locator("#app-sidebar").getByRole("link", { name: "Peta Dealer", exact: true }).click();
+  await page.waitForURL("**/dealer");
+  await page.getByRole("heading", { name: /peta dealer/i }).waitFor();
+  await page.getByText("1 / 6", { exact: true }).waitFor();
+  const prevBtn = page.getByRole("button", { name: "Dealer sebelumnya" });
+  const nextBtn = page.getByRole("button", { name: "Dealer berikutnya" });
+  if (!(await prevBtn.isDisabled())) throw new Error("Tombol dealer sebelumnya harus disabled di kartu pertama");
+  await nextBtn.click();
+  await page.getByText("2 / 6", { exact: true }).waitFor();
+  const trackTransform = await page.locator('[aria-roledescription="carousel"] ul').evaluate((el) => el.style.transform);
+  if (!trackTransform.includes("-100%")) throw new Error(`Track carousel tidak bergeser: ${trackTransform}`);
+  await page.waitForTimeout(450);
+  await shot(page, "sys-dealer-carousel.png");
+  await page.fill("#dealer-search", "Bali");
+  await page.getByText("1 / 1", { exact: true }).waitFor({ timeout: 12000 });
+  if (!(await nextBtn.isDisabled())) throw new Error("Tombol berikutnya harus disabled saat hanya 1 hasil filter");
+  if (!(await prevBtn.isDisabled())) throw new Error("Tombol sebelumnya harus disabled saat hanya 1 hasil filter");
+  await page.fill("#dealer-search", "");
+  await page.getByText("1 / 6", { exact: true }).waitFor({ timeout: 12000 });
+});
+
 await run("Logout Raka → login akun demo kedua (Dimas) → /rider", async () => {
   await page.getByRole("button", { name: /keluar dari sistem/i }).click();
   await page.waitForURL("**/masuk");

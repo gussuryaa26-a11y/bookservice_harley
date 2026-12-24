@@ -10,6 +10,8 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Info,
   List,
@@ -119,6 +121,8 @@ export function DealerClient() {
   const [tileError, setTileError] = useState(false);
   const [mapKey, setMapKey] = useState(0);
   const [showListMobile, setShowListMobile] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const touchStartX = useRef<number | null>(null);
 
   const dataRef = useRef<DealersResponse | null>(null);
   dataRef.current = data;
@@ -198,6 +202,28 @@ export function DealerClient() {
     if (window.matchMedia("(max-width: 1023px)").matches) {
       document.getElementById("peta-dealer")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  };
+
+  // Reset posisi carousel saat filter/pencarian/tanggal berubah.
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [q, island, city, dateParam]);
+
+  // Sinkronkan kartu aktif dengan pin/daftar peta yang dipilih & jaga indeks tetap valid.
+  useEffect(() => {
+    if (dealers.length === 0) {
+      setActiveIndex(0);
+      return;
+    }
+    const selectedIndex = selectedId ? dealers.findIndex((d) => d.id === selectedId) : -1;
+    setActiveIndex((prev) => {
+      if (selectedIndex >= 0) return selectedIndex;
+      return Math.min(prev, dealers.length - 1);
+    });
+  }, [selectedId, dealers]);
+
+  const moveCarousel = (delta: number) => {
+    setActiveIndex((prev) => Math.min(Math.max(prev + delta, 0), Math.max(0, dealers.length - 1)));
   };
 
   const cityOptions = data?.filters.cities ?? [];
@@ -485,15 +511,79 @@ export function DealerClient() {
                   </button>
                 </div>
               ) : (
-                <ul className="flex flex-col gap-[var(--space-m)]">
+                <>
+                  <div className="mb-[var(--space-s)] flex items-center justify-between gap-[var(--space-s)]">
+                    <p className="mono-label uppercase">Daftar dealer resmi</p>
+                    <div className="flex items-center gap-[var(--space-2xs)]">
+                      <span className="mr-1 font-mono text-[length:var(--step--1)] font-semibold tabular-nums text-ink-2" aria-live="polite">
+                        {activeIndex + 1} / {dealers.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => moveCarousel(-1)}
+                        disabled={activeIndex === 0}
+                        className="icon-btn h-11 w-11 border border-line disabled:cursor-not-allowed disabled:opacity-35"
+                        aria-label="Dealer sebelumnya"
+                      >
+                        <ChevronLeft size={20} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveCarousel(1)}
+                        disabled={activeIndex >= dealers.length - 1}
+                        className="icon-btn h-11 w-11 border border-line disabled:cursor-not-allowed disabled:opacity-35"
+                        aria-label="Dealer berikutnya"
+                      >
+                        <ChevronRight size={20} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className="overflow-hidden"
+                    role="region"
+                    aria-roledescription="carousel"
+                    aria-label="Daftar dealer resmi"
+                    tabIndex={0}
+                    onKeyDown={(event) => {
+                      if (event.key === "ArrowLeft") {
+                        event.preventDefault();
+                        moveCarousel(-1);
+                      } else if (event.key === "ArrowRight") {
+                        event.preventDefault();
+                        moveCarousel(1);
+                      }
+                    }}
+                    onTouchStart={(event) => {
+                      touchStartX.current = event.touches[0]?.clientX ?? null;
+                    }}
+                    onTouchEnd={(event) => {
+                      const startX = touchStartX.current;
+                      touchStartX.current = null;
+                      if (startX === null) return;
+                      const deltaX = (event.changedTouches[0]?.clientX ?? startX) - startX;
+                      if (Math.abs(deltaX) >= 45) moveCarousel(deltaX < 0 ? 1 : -1);
+                    }}
+                  >
+                    <ul
+                      className="flex transition-transform duration-300 ease-out motion-reduce:transition-none"
+                      style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+                    >
                   {dealers.map((dealer, index) => {
                     const selected = dealer.id === selectedId;
                     const pct = dealer.availability.totalSlots > 0 ? Math.round((dealer.availability.remainingSlots / dealer.availability.totalSlots) * 100) : 0;
                     const closed = dealer.availability.isClosed;
                     return (
-                      <li key={dealer.id}>
+                      <li
+                        key={dealer.id}
+                        className="w-full shrink-0"
+                        role="group"
+                        aria-roledescription="slide"
+                        aria-label={`${index + 1} dari ${dealers.length}: ${dealer.name}`}
+                        inert={index !== activeIndex ? true : undefined}
+                      >
                         <article
-                          className={`card p-[var(--space-m)] transition-[border-color,box-shadow] ${
+                          className={`card h-full p-[var(--space-m)] transition-[border-color,box-shadow] ${
                             selected ? "border-accent shadow-[inset_4px_0_0_var(--accent)]" : ""
                           }`}
                           aria-current={selected ? "true" : undefined}
@@ -608,7 +698,25 @@ export function DealerClient() {
                       </li>
                     );
                   })}
-                </ul>
+                    </ul>
+                  </div>
+
+                  <div className="mt-[var(--space-s)] flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Pilih kartu dealer">
+                    {dealers.map((dealer, index) => {
+                      const active = index === activeIndex;
+                      return (
+                        <button
+                          key={dealer.id}
+                          type="button"
+                          aria-current={active ? "true" : undefined}
+                          aria-label={`Tampilkan ${dealer.shortName}`}
+                          onClick={() => setActiveIndex(index)}
+                          className={`h-2.5 rounded-full transition-[width,background-color] ${active ? "w-7 bg-accent" : "w-2.5 bg-line-strong hover:bg-ink-3"}`}
+                        />
+                      );
+                    })}
+                  </div>
+                </>
               )}
 
               {dealers.length > 0 && (
