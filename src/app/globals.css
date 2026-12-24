@@ -1134,7 +1134,7 @@ svg {
 }
 
 .lt-fill {
-  background: linear-gradient(90deg, var(--lt-bar-a), var(--lt-bar-b));
+  background: var(--lt-bar-b);
   box-shadow: 0 0 12px var(--lt-glow);
 }
 
@@ -1145,7 +1145,7 @@ svg {
 }
 
 .lt-track.is-accepted .lt-fill {
-  background: linear-gradient(90deg, var(--lt-bar-a), var(--lt-bar-b));
+  background: var(--lt-bar-b);
   box-shadow: 0 0 16px var(--lt-logo-glow);
 }
 
