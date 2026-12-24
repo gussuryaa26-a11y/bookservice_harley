@@ -1,5 +1,8 @@
 import { decodeVinPrefix, normalizePlate, normalizeVin, PLATE_REGEX, VIN_REGEX } from "@/lib/constants";
 
+/** Ambang keyakinan rata-rata Tesseract (0–100) agar hasil OCR layak mengisi formulir. */
+const MIN_OCR_CONFIDENCE = 50;
+
 export interface StnkExtractedData {
   vin: string | null;
   plateNumber: string | null;
@@ -11,8 +14,47 @@ function cleanAlnum(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+/**
+ * Kata kunci dokumen STNK. Tanpa cukup penanda dokumen, hasil OCR gambar apa pun
+ * (foto pemandangan, produk, dll.) tidak boleh dipercaya sebagai VIN/nomor polisi.
+ */
+const STNK_KEYWORDS = [
+  "STNK",
+  "RANGKA",
+  "NOPOL",
+  "NOMOR POLISI",
+  "KENDARAAN",
+  "BERMOTOR",
+  "MERK",
+  "TAHUN",
+  "WARNA",
+  "BAHAN BAKAR",
+  "PEMILIK",
+  "REGISTRASI",
+] as const;
+
+function looksLikeStnkDocument(text: string): boolean {
+  const matched = STNK_KEYWORDS.filter((keyword) => text.includes(keyword));
+  const hasFieldLabel = matched.includes("RANGKA") || matched.includes("NOPOL") || matched.includes("NOMOR POLISI");
+  const hasDocumentTitle = text.includes("STNK") && (matched.includes("KENDARAAN") || matched.includes("BERMOTOR"));
+  return (hasFieldLabel || hasDocumentTitle) && matched.length >= 2;
+}
+
+/** Prefix wilayah pelat Indonesia yang umum (huruf pertama). */
+const PLATE_REGION_PREFIXES = new Set(["A", "B", "D", "E", "F", "G", "H", "K", "L", "M", "N", "P", "R", "S", "T", "W", "Z"]);
+
+function isLikelyIndonesianPlate(plate: string): boolean {
+  const prefix = plate.split(" ")[0] ?? "";
+  return /^[A-Z]{1,2}$/.test(prefix) && PLATE_REGION_PREFIXES.has(prefix[0]);
+}
+
+/** VIN harus lolos format 17 karakter DAN prefix-nya dikenal di katalog Harley-Davidson aplikasi. */
+function isCatalogHarleyVin(vin: string): boolean {
+  return VIN_REGEX.test(vin) && decodeVinPrefix(vin) !== null;
+}
+
 function pickBestVin(candidates: string[]): string | null {
-  const unique = Array.from(new Set(candidates.filter((v) => VIN_REGEX.test(v))));
+  const unique = Array.from(new Set(candidates.filter(isCatalogHarleyVin)));
   if (unique.length === 0) return null;
   let best: string | null = null;
   let bestScore = -1;
@@ -33,7 +75,13 @@ function pickBestPlate(candidates: string[]): string | null {
   const valid: string[] = [];
   for (const candidate of candidates) {
     const normalized = normalizePlate(candidate.replace(/[^A-Za-z0-9 ]/g, " "));
-    if (normalized && PLATE_REGEX.test(normalized) && /[A-Z]/.test(normalized) && /[0-9]/.test(normalized)) {
+    if (
+      normalized &&
+      PLATE_REGEX.test(normalized) &&
+      /[A-Z]/.test(normalized) &&
+      /[0-9]/.test(normalized) &&
+      isLikelyIndonesianPlate(normalized)
+    ) {
       valid.push(normalized);
     }
   }
@@ -57,6 +105,11 @@ export function parseStnkText(rawText: string): { vin: string | null; plateNumbe
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
+
+  // Gerbang konteks: foto bukan STNK → teks OCR tidak memuat label dokumen → jangan isi apa pun.
+  if (!looksLikeStnkDocument(text)) {
+    return { vin: null, plateNumber: null };
+  }
 
   const vinCandidates: string[] = [];
 
@@ -104,7 +157,7 @@ export function parseStnkText(rawText: string): { vin: string | null; plateNumbe
     while (index >= 0) {
       if (index + 17 <= allCompact.length) {
         const candidate = allCompact.slice(index, index + 17);
-        if (VIN_REGEX.test(candidate)) {
+        if (isCatalogHarleyVin(candidate)) {
           vin = candidate;
           break;
         }
@@ -127,18 +180,13 @@ export function parseStnkText(rawText: string): { vin: string | null; plateNumbe
     }
   }
 
-  // 2) Scan umum dengan format pelat Indonesia, hindari baris yang memuat VIN (17 alfanumerik).
-  for (const line of lines) {
-    if (cleanAlnum(line).length >= 17 && vin && cleanAlnum(line).includes(vin)) continue;
-    if (vin && line.includes(vin)) continue;
-    const matches = line.matchAll(/(?:^|[^A-Z0-9])([A-Z]{1,2})\s+([0-9]{1,4})\s+([A-Z]{1,3})(?![A-Z0-9])/g);
-    for (const m of matches) {
-      plateCandidates.push(`${m[1]} ${m[2]} ${m[3]}`);
-    }
-  }
+  // Parser tidak lagi memindai pola pelat di sembarang baris: hanya hasil di sekitar label
+  // nomor polisi yang dipercaya, agar teks acak hasil OCR gambar non-STNK tidak terisi sebagai plat.
 
+  // Aplikasi hanya melayani Harley-Davidson: tanpa VIN katalog yang valid, jangan isi apa pun.
+  if (!vin) return { vin: null, plateNumber: null };
   const plateNumber = pickBestPlate(plateCandidates);
-  return { vin: vin ? normalizeVin(vin) : null, plateNumber };
+  return { vin: normalizeVin(vin), plateNumber };
 }
 
 /** Perbesar, ubah ke grayscale, dan tingkatkan kontras gambar STNK sebelum OCR. */
@@ -200,13 +248,14 @@ export async function extractStnkFromImage(
     onProgress?.(15, "Membaca teks STNK…");
     const result = await worker.recognize(image);
     onProgress?.(98, "Mengidentifikasi VIN & nomor polisi…");
-    const parsed = parseStnkText(result.data.text ?? "");
+    const rawText = result.data.text ?? "";
+    const confidence = typeof result.data.confidence === "number" ? result.data.confidence : undefined;
+    // OCR dengan keyakinan rendah (foto buram/bukan dokumen) tidak dipakai untuk mengisi formulir.
+    const parsed = confidence !== undefined && confidence < MIN_OCR_CONFIDENCE
+      ? { vin: null, plateNumber: null }
+      : parseStnkText(rawText);
     onProgress?.(100, "Selesai.");
-    return {
-      ...parsed,
-      rawText: result.data.text ?? "",
-      confidence: typeof result.data.confidence === "number" ? result.data.confidence : undefined,
-    };
+    return { ...parsed, rawText, confidence };
   } finally {
     await worker.terminate();
   }
