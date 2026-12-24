@@ -381,6 +381,14 @@ await run("Paket servis berupa dropdown dengan detail harga & durasi", async () 
     throw new Error(`Detail paket terpilih tidak lengkap: ${triggerText}`);
   }
   await page.waitForTimeout(800);
+  const bookingBody = await page.locator("body").innerText();
+  if (/3\. Gelombang jam mulai/i.test(bookingBody)) throw new Error("Section gelombang terpisah seharusnya sudah dihapus");
+  if (/Pilih salah satu gelombang jam mulai/i.test(bookingBody)) throw new Error("Teks petunjuk gelombang lama masih tampil");
+  if (/Pilih layanan dan tanggal terlebih dahulu untuk melihat gelombang jam mulai/i.test(bookingBody)) throw new Error("Teks placeholder gelombang lama masih tampil");
+  if (/Bengkel buka \d{2}:\d{2}/i.test(bookingBody)) throw new Error("Kotak keterangan tanggal/jam buka lama masih tampil");
+  const mergedFieldset = page.locator("fieldset", { has: page.locator("#booking-date") });
+  await mergedFieldset.getByText(/2\. Tanggal kedatangan & gelombang jam mulai/i).waitFor();
+  if ((await mergedFieldset.locator("button.chip").count()) === 0) throw new Error("Gelombang jam mulai harus berada di fieldset tanggal yang sama");
   await shot(page, "sys-booking-service-selected.png");
 });
 

@@ -1099,88 +1099,73 @@ function BookingWizard() {
                   </fieldset>
 
                   <fieldset>
-                    <legend className="field-label mb-[var(--space-xs)]">2. Tanggal kedatangan</legend>
+                    <legend className="field-label mb-[var(--space-xs)]">2. Tanggal kedatangan &amp; gelombang jam mulai</legend>
                     <div className="grid gap-[var(--space-s)] sm:grid-cols-[220px_1fr] sm:items-start">
                       <div>
                         <label htmlFor="booking-date" className="sr-only">Tanggal servis</label>
                         <input id="booking-date" type="date" className="input" min={dealerToday} max={maxDate} value={date} onChange={(event) => { if (isValidDateKey(event.target.value)) { setDate(event.target.value); setSubmitError(""); } }} aria-describedby="booking-date-hint" />
                         <p id="booking-date-hint" className="field-hint mt-[var(--space-2xs)]">Pilih antara hari ini dan {formatDateLong(maxDate)}.</p>
                       </div>
-                      <div className="border border-line bg-base p-[var(--space-s)]">
-                        <p className="font-semibold text-ink">{formatDateLong(date)}</p>
-                        <p className="mt-1 text-[length:var(--step--1)] text-ink-2">
-                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} ${zoneLabel} · ${availability.totalWaves} gelombang · ${availability.slotCapacity} slot per gelombang · estimasi layanan ${availability.durationMinutes} menit.` : "Jadwal belum tersedia."}
-                        </p>
-                        {!availabilityLoading && availability?.isClosed && (
-                          <div className="mt-[var(--space-xs)]">
-                            <p className="text-[length:var(--step--1)] font-semibold text-ink">Pilih tanggal buka terdekat:</p>
+
+                      <div className="border border-line bg-base p-[var(--space-s)]" aria-live="polite">
+                        {availabilityError ? (
+                          <div>
+                            <p className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {availabilityError}</p>
+                            <button type="button" onClick={() => setAvailabilityReload((k) => k + 1)} className="btn btn-secondary btn-sm mt-[var(--space-2xs)]"><RefreshCw size={14} aria-hidden="true" /> Muat ulang jadwal</button>
+                          </div>
+                        ) : availabilityLoading ? (
+                          <div className="flex flex-wrap gap-[var(--space-2xs)]" role="status" aria-label="Memuat gelombang jam mulai">
+                            {[0, 1, 2, 3, 4].map((n) => <div key={n} className="skeleton h-[52px] w-[104px]" />)}
+                          </div>
+                        ) : availability?.isClosed ? (
+                          <div>
+                            <p className="text-[length:var(--step--1)] font-semibold text-ink">Bengkel tutup pada hari ini. Pilih tanggal buka terdekat:</p>
                             <div className="mt-[var(--space-2xs)] flex flex-wrap gap-[var(--space-2xs)]">
                               {nextOpenDates(selectedDealer, date, 3).map((key) => (
                                 <button key={key} type="button" className="chip" onClick={() => setDate(key)}>{formatDateLong(key).replace(/^\w+,\s*/, "")}</button>
                               ))}
                             </div>
                           </div>
-                        )}
-                        {availabilityError && (
-                          <div className="mt-[var(--space-xs)]">
-                            <p className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {availabilityError}</p>
-                            <button type="button" onClick={() => setAvailabilityReload((k) => k + 1)} className="btn btn-secondary btn-sm mt-[var(--space-2xs)]"><RefreshCw size={14} aria-hidden="true" /> Muat ulang jadwal</button>
+                        ) : availability && availability.slots.length > 0 ? (
+                          <>
+                            {availability.slots.every((s) => !s.available) && (
+                              <p className="mb-[var(--space-xs)] flex items-start gap-1.5 border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--danger-text)]" role="status">
+                                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua gelombang pada tanggal ini sudah penuh. Pilih tanggal lain.
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-[var(--space-2xs)]" role="group" aria-label="Pilih gelombang jam mulai">
+                              {availability.slots.map((slot) => {
+                                const active = timeSlot === slot.time;
+                                const full = !slot.available;
+                                return (
+                                  <button key={slot.time} type="button" className="chip min-w-[100px] flex-1 basis-[100px] flex-col items-start gap-0.5 py-1.5 font-mono text-[length:var(--step-0)]" aria-pressed={active} disabled={full} title={`Estimasi selesai ${slot.endTime}`} onClick={() => { setTimeSlot(slot.time); setSubmitError(""); }}>
+                                    <span className={full ? "line-through opacity-70" : ""}>{slot.time}</span>
+                                    <span className={`font-sans text-[length:var(--step--2)] font-medium ${full ? "text-[color:var(--danger-text)]" : "opacity-70"}`}>{full ? "penuh" : `${slot.remaining} slot tersisa`}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        ) : availability ? (
+                          <div>
+                            <p className="text-[length:var(--step--1)] font-semibold text-ink">
+                              {date === today
+                                ? "Semua gelombang servis hari ini sudah lewat. Pilih tanggal berikutnya."
+                                : "Tidak ada gelombang tersisa pada tanggal ini. Pilih tanggal lain."}
+                            </p>
+                            {selectedDealer && (
+                              <div className="mt-[var(--space-2xs)] flex flex-wrap gap-[var(--space-2xs)]">
+                                {nextOpenDates(selectedDealer, date === today ? addDaysKey(today, 1) : addDaysKey(date, 1), 3).map((key) => (
+                                  <button key={key} type="button" className="chip" onClick={() => { setDate(key); setTimeSlot(""); setSubmitError(""); }}>{formatDateLong(key).replace(/^\w+,\s*/, "")}</button>
+                                ))}
+                              </div>
+                            )}
                           </div>
+                        ) : (
+                          <p className="text-[length:var(--step--1)] text-ink-3">Gelombang belum tersedia.</p>
                         )}
                       </div>
                     </div>
-                  </fieldset>
-
-                  <fieldset>
-                    <legend className="field-label mb-[var(--space-2xs)]">3. Gelombang jam mulai</legend>
-                    <p id="slot-hint" className="field-hint mb-[var(--space-xs)]">
-                      Pilih salah satu gelombang jam mulai. Setiap gelombang menerima maksimal {availability?.slotCapacity ?? 4} slot. Estimasi durasi layanan {availability?.durationMinutes ?? selectedService?.durationMinutes ?? 0} menit. Booking aktif (Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya; gelombang penuh tidak dapat dipilih.
-                    </p>
-                    {availabilityLoading ? (
-                      <div className="flex flex-wrap gap-[var(--space-2xs)]" role="status" aria-label="Memuat gelombang jam mulai">
-                        {[0, 1, 2, 3, 4].map((n) => <div key={n} className="skeleton h-[52px] w-[108px]" />)}
-                      </div>
-                    ) : availability && !availability.isClosed && availability.slots.length > 0 ? (
-                      <>
-                        {availability.slots.every((s) => !s.available) && (
-                          <p className="mb-[var(--space-xs)] flex items-start gap-1.5 border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--danger-text)]" role="status">
-                            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua gelombang pada tanggal ini sudah penuh. Pilih tanggal lain atau kembali ke langkah 1 untuk mengganti dealer.
-                          </p>
-                        )}
-                        <div className="flex flex-wrap gap-[var(--space-2xs)]" role="group" aria-labelledby="slot-legend" aria-describedby="slot-hint">
-                          <span id="slot-legend" className="sr-only">Pilih gelombang jam mulai</span>
-                          {availability.slots.map((slot) => {
-                            const active = timeSlot === slot.time;
-                            const full = !slot.available;
-                            return (
-                              <button key={slot.time} type="button" className="chip min-w-[108px] flex-col items-start gap-0.5 py-1.5 font-mono text-[length:var(--step-0)]" aria-pressed={active} disabled={full} title={`Estimasi selesai ${slot.endTime}`} onClick={() => { setTimeSlot(slot.time); setSubmitError(""); }}>
-                                <span className={full ? "line-through opacity-70" : ""}>{slot.time}</span>
-                                <span className={`font-sans text-[length:var(--step--2)] font-medium ${full ? "text-[color:var(--danger-text)]" : "opacity-70"}`}>{full ? "penuh" : `${slot.remaining} slot tersisa`}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </>
-                    ) : availability && !availability.isClosed ? (
-                      <div className="border border-dashed border-line-strong bg-base p-[var(--space-s)]">
-                        <p className="text-[length:var(--step--1)] font-semibold text-ink">
-                          {date === today
-                            ? "Semua gelombang servis hari ini sudah lewat. Pilih tanggal berikutnya."
-                            : "Tidak ada gelombang tersisa pada tanggal ini. Pilih tanggal lain."}
-                        </p>
-                        {selectedDealer && (
-                          <div className="mt-[var(--space-2xs)] flex flex-wrap gap-[var(--space-2xs)]">
-                            {nextOpenDates(selectedDealer, date === today ? addDaysKey(today, 1) : addDaysKey(date, 1), 3).map((key) => (
-                              <button key={key} type="button" className="chip" onClick={() => { setDate(key); setTimeSlot(""); setSubmitError(""); }}>{formatDateLong(key).replace(/^\w+,\s*/, "")}</button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ) : availability?.isClosed ? (
-                      <p className="text-[length:var(--step--1)] text-ink-3">Tidak ada gelombang karena bengkel tutup pada tanggal ini.</p>
-                    ) : (
-                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih layanan dan tanggal terlebih dahulu untuk melihat gelombang jam mulai.</p>
-                    )}
                   </fieldset>
 
                   <div className="field">
