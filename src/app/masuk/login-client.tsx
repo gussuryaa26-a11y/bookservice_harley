@@ -583,9 +583,6 @@ export function LoginClient() {
                 ) : (
                   <form onSubmit={handleAdminSubmit} noValidate>
                     <h2 className="font-display text-[length:var(--step-2)] font-bold uppercase leading-none">Kredensial admin dealer</h2>
-                    <p className="mt-2 text-[length:var(--step--1)] leading-relaxed text-ink-2">
-                      Setiap admin hanya dapat mengakses antrean dan booking cabangnya sendiri.
-                    </p>
 
                     <div className="mt-5 flex flex-col gap-5">
                       <div className="field">
@@ -621,7 +618,6 @@ export function LoginClient() {
                             ))}
                           </select>
                         )}
-                        <p className="field-hint">Hanya 6 dealer resmi terverifikasi yang terdaftar dalam sistem.</p>
                       </div>
 
                       <div className="field">
@@ -688,10 +684,6 @@ export function LoginClient() {
                       {adminBusy ? "Memverifikasi…" : "Masuk ke dashboard dealer"}
                     </button>
 
-                    <p className="mt-4 flex items-start gap-2 text-[length:var(--step--1)] leading-relaxed text-ink-3">
-                      <ShieldCheck size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                      Prototipe: verifikasi PIN demo. Untuk produksi, ganti dengan autentikasi staf dealer dan sesi terenkripsi.
-                    </p>
                   </form>
                 )}
               </div>
