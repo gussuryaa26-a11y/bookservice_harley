@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { AlertCircle, Camera, CheckCircle2, ImageUp, Info, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertCircle, Camera, CheckCircle2, ImageUp, LoaderCircle, RefreshCw } from "lucide-react";
 import { extractStnkFromImage, type StnkExtractedData } from "@/lib/stnk-ocr";
 
 interface StnkScannerProps {
@@ -105,7 +105,6 @@ export function StnkScanner({ onExtract, disabled = false }: StnkScannerProps) {
         className="sr-only"
         onChange={handleFileChange}
         disabled={busy || disabled}
-        aria-describedby="stnk-photo-hint"
       />
       <div className="mt-[var(--space-s)] flex flex-wrap gap-[var(--space-2xs)]">
         <button
@@ -124,9 +123,6 @@ export function StnkScanner({ onExtract, disabled = false }: StnkScannerProps) {
           </button>
         )}
       </div>
-      <p id="stnk-photo-hint" className="mt-[var(--space-2xs)] text-[length:var(--step--2)] leading-snug text-ink-3">
-        Format JPG/PNG/WEBP, maksimal {MAX_FILE_MB} MB. Di ponsel Anda dapat langsung mengambil foto atau memilih dari galeri.
-      </p>
 
       {busy && (
         <div className="mt-[var(--space-s)]" role="status" aria-live="polite">
@@ -174,14 +170,6 @@ export function StnkScanner({ onExtract, disabled = false }: StnkScannerProps) {
           </p>
         </div>
       )}
-
-      <p className="mt-[var(--space-s)] flex items-start gap-1.5 border-t border-line pt-[var(--space-xs)] text-[length:var(--step--2)] leading-snug text-ink-3">
-        <ShieldCheck size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>
-          Foto diproses langsung di browser (tidak diunggah ke server). Model bahasa OCR diunduh sekali saat pemindaian pertama.{" "}
-          <span className="inline-flex items-center gap-1"><Info size={12} aria-hidden="true" /> Jika OCR gagal, isi VIN/plat secara manual tetap tersedia.</span>
-        </span>
-      </p>
     </section>
   );
 }
