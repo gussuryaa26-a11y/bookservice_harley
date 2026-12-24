@@ -28,10 +28,12 @@ import { useSession, useToast } from "@/components/providers";
 import {
   addDaysKey,
   formatDateLong,
+  formatDateShort,
   formatRupiah,
   getDayHours,
   getServiceEndTime,
   isValidDateKey,
+  STATUS_LABELS,
   summarizeHours,
   todayJakartaKey,
 } from "@/lib/constants";
@@ -120,7 +122,18 @@ function BookingWizard() {
   const maxDate = useMemo(() => addDaysKey(today, 60), [today]);
 
   const [motorcycles, setMotorcycles] = useState<
-    Array<{ id: string; vin: string; plateNumber: string | null; model: string; year: number; mileage: number; color: string | null; sourceType: string; activeBookings: number }>
+    Array<{
+      id: string;
+      vin: string;
+      plateNumber: string | null;
+      model: string;
+      year: number;
+      mileage: number;
+      color: string | null;
+      sourceType: string;
+      activeBookings: number;
+      nextBooking: { id: string; code: string; status: string; date: string; timeSlot: string; serviceName: string } | null;
+    }>
   >([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [dealers, setDealers] = useState<DealerListItem[]>([]);
@@ -151,7 +164,7 @@ function BookingWizard() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  const selectedMotor = motorcycles.find((m) => m.id === motorcycleId) ?? null;
+  const selectedMotor = motorcycles.find((m) => m.id === motorcycleId && m.activeBookings === 0) ?? null;
   const selectedDealer = dealers.find((d) => d.id === dealerId) ?? null;
   const selectedService = services.find((s) => s.id === serviceId) ?? null;
 
@@ -210,7 +223,7 @@ function BookingWizard() {
         const qDealer = searchParams.get("dealer") || "";
         const qService = searchParams.get("layanan") || "";
         const qDate = searchParams.get("tanggal") || "";
-        if (qMotor && motoData.motorcycles.some((m) => m.id === qMotor)) setMotorcycleId(qMotor);
+        if (qMotor && motoData.motorcycles.some((m) => m.id === qMotor && m.activeBookings === 0)) setMotorcycleId(qMotor);
         if (qDealer && dealerData.dealers.some((d) => d.id === qDealer)) setDealerId(qDealer);
         if (qService && serviceData.services.some((s) => s.id === qService)) setServiceId(qService);
         if (isValidDateKey(qDate) && qDate >= today && qDate <= addDaysKey(today, 60)) setDate(qDate);
@@ -523,27 +536,56 @@ function BookingWizard() {
                     ) : (
                       <div className="flex flex-col gap-[var(--space-xs)]">
                         {motorcycles.map((moto) => {
-                          const selected = motorcycleId === moto.id;
-                          return (
-                            <label key={moto.id} className="option-card items-start" data-selected={selected}>
-                              <input type="radio" name="motorcycleId" value={moto.id} checked={selected} onChange={() => { setMotorcycleId(moto.id); setSubmitError(""); }} />
-                              <span className="radio-dot" aria-hidden="true" />
+                          const locked = moto.activeBookings > 0;
+                          const selected = !locked && motorcycleId === moto.id;
+                          const body = (
+                            <>
                               <span className="min-w-0 flex-1">
                                 <span className="flex flex-wrap items-center gap-[var(--space-2xs)]">
                                   <span className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
                                     {moto.model} <span className="font-semibold text-ink-3">{moto.year}</span>
                                   </span>
                                   <span className="tag border-accent text-accent-text">{moto.sourceType}</span>
-                                  {moto.activeBookings > 0 && <span className="tag">Sudah ada booking aktif</span>}
+                                  {locked && <span className="tag border-[color:var(--warning-text)] text-[color:var(--warning-text)]">Terkunci · booking aktif</span>}
                                 </span>
                                 <span className="mt-[var(--space-2xs)] block break-all font-mono text-[length:var(--step--2)] tracking-[0.03em] text-ink-2">VIN {moto.vin}</span>
                                 <span className="mt-1 block text-[length:var(--step--1)] text-ink-3">
                                   {moto.plateNumber || "Tanpa nomor polisi"}{moto.color ? ` · ${moto.color}` : ""} · {new Intl.NumberFormat("id-ID").format(moto.mileage)} km
                                 </span>
+                                {locked && (
+                                  <span className="mt-[var(--space-2xs)] block text-[length:var(--step--1)] leading-relaxed text-ink-2">
+                                    Motor ini masih memiliki booking aktif
+                                    {moto.nextBooking ? (
+                                      <>
+                                        {" "}(<strong className="font-mono font-semibold text-ink">{moto.nextBooking.code}</strong> · {STATUS_LABELS[moto.nextBooking.status] ?? moto.nextBooking.status} · {formatDateShort(moto.nextBooking.date)} {moto.nextBooking.timeSlot} WIB).
+                                        {" "}<Link href={`/rider/booking/${moto.nextBooking.id}`} className="font-semibold text-accent-text underline decoration-1 underline-offset-4">Lihat booking</Link>.
+                                      </>
+                                    ) : "."}{" "}
+                                    Selesaikan atau batalkan booking tersebut sebelum membuat booking baru.
+                                  </span>
+                                )}
                               </span>
+                            </>
+                          );
+                          return locked ? (
+                            <div key={moto.id} className="option-card cursor-not-allowed items-start opacity-75" aria-disabled="true">
+                              <span className="radio-dot" aria-hidden="true" />
+                              {body}
+                            </div>
+                          ) : (
+                            <label key={moto.id} className="option-card items-start" data-selected={selected}>
+                              <input type="radio" name="motorcycleId" value={moto.id} checked={selected} onChange={() => { setMotorcycleId(moto.id); setSubmitError(""); }} />
+                              <span className="radio-dot" aria-hidden="true" />
+                              {body}
                             </label>
                           );
                         })}
+                        {motorcycles.every((m) => m.activeBookings > 0) && (
+                          <p className="flex items-start gap-1.5 border-l-[3px] border-[color:var(--warning-text)] bg-[color:var(--warning-bg)] p-[var(--space-xs)] text-[length:var(--step--1)] leading-relaxed text-[color:var(--warning-text)]" role="status">
+                            <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                            Semua motor Anda sedang memiliki booking servis aktif. Selesaikan atau batalkan booking di Booking Saya, atau tambahkan motor lain di garasi untuk membuat booking baru.
+                          </p>
+                        )}
                         <Link href="/garasi" className="link-arrow self-start">+ Tambah motor lain di garasi</Link>
                       </div>
                     )}

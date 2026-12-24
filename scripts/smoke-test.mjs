@@ -86,7 +86,7 @@ async function main() {
 
   const stamp = String(Date.now()).slice(-6);
   const motos = [];
-  for (let i = 0; i < 7; i++) motos.push(await createTestMoto(Number(`${stamp.slice(-3)}${i}`)));
+  for (let i = 0; i < 10; i++) motos.push(await createTestMoto(Number(`${stamp.slice(-3)}${i}`)));
 
   await test("Autentikasi rider: 2 akun demo, password salah ditolak, cookie HttpOnly, endpoint terlindungi", async () => {
     assert(badLogin.status === 401, `password salah harus 401, dapat ${badLogin.status}`);
@@ -226,6 +226,12 @@ async function main() {
     assert(rejected.status === 409, `booking saat gelombang penuh harus 409, dapat ${rejected.status}`);
     assert((await api("/api/bookings")).json.bookings.some((b) => b.motorcycle.id === motos[5].motorcycleId && b.date === plazaDate) === false, "booking yang ditolak tidak boleh tersimpan");
 
+    // Satu motor hanya boleh punya satu booking aktif, lintas tanggal & gelombang.
+    const lockedOtherDate = await createBooking(motos[0].motorcycleId, "plaza-surabaya", "diagnostic", addDays(today, 9), "11:00");
+    assert(lockedOtherDate.status === 409 && lockedOtherDate.json.field === "motorcycleId", `motor dengan booking aktif harus ditolak 409 di tanggal lain, dapat ${lockedOtherDate.status}`);
+    const lockedOtherSlot = await createBooking(motos[0].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "11:00");
+    assert(lockedOtherSlot.status === 409 && lockedOtherSlot.json.field === "motorcycleId", "motor dengan booking aktif harus ditolak 409 di gelombang lain");
+
     const slot11 = availabilityRes.json.slots.find((s) => s.time === "11:00");
     assert(slot11 && slot11.remaining === 4 && slot11.available === true, "gelombang 11:00 harus tetap punya kuota terpisah");
     const nextWave = await createBooking(motos[5].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "11:00");
@@ -252,10 +258,16 @@ async function main() {
     assert(cancelling.status === 200 && cancelling.json.booking.status === "CANCELLED" && cancelling.json.booking.cancelledAt, "cancel booking gagal");
     assert(cancelling.json.booking.statusReason === "Suku cadang tidak tersedia di dealer.", "alasan cancel tidak tersimpan");
 
+    const motosAfterCancel = (await api("/api/motorcycles")).json.motorcycles;
+    const freedMoto = motosAfterCancel.find((m) => m.id === motos[1].motorcycleId);
+    assert(freedMoto.activeBookings === 0 && freedMoto.nextBooking === null, "booking CANCELLED tidak boleh dihitung sebagai booking aktif motor");
+
     avail = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
     assert(avail.json.slots.find((s) => s.time === "09:00").remaining === 1, "cancel harus melepas 1 slot pada gelombangnya");
     const refill = await createBooking(motos[6].motorcycleId, "plaza-surabaya", "diagnostic", plazaDate, "09:00");
     assert(refill.status === 201, "slot yang dilepas harus bisa dipesan lagi");
+    const freedRebook = await createBooking(motos[1].motorcycleId, "plaza-surabaya", "diagnostic", addDays(today, 9), "11:00");
+    assert(freedRebook.status === 201, `motor yang bookingnya dibatalkan harus bisa booking lagi, dapat ${freedRebook.status}`);
     assert((await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "CONFIRMED" })).status === 409, "CANCELLED tidak boleh dikonfirmasi lagi");
     assert((await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "IN_PROGRESS" })).status === 409, "CANCELLED tidak boleh mulai dikerjakan");
   });
@@ -281,12 +293,14 @@ async function main() {
     assert(availGeneral.json.durationMinutes === 120, "durasi general-service harus 120 menit");
     assert(availGeneral.json.slots.some((s) => s.time === "11:00"), "gelombang 11:00 harus tersedia");
     assert(!availGeneral.json.slots.some((s) => s.time === "17:00"), "Anak Elang tutup <=17:00 sehingga 17:00 tidak tampil");
-    const tooLate = await createBooking(motos[0].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "16:00");
+    const tooLate = await createBooking(motos[7].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "16:00");
     assert(tooLate.status === 422 && tooLate.json.field === "timeSlot", `jam di luar gelombang harus 422, dapat ${tooLate.status}`);
 
-    const created = await createBooking(motos[0].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "11:00");
+    const created = await createBooking(motos[7].motorcycleId, "anak-elang-jakarta", "general-service", targetDate, "11:00");
     assert(created.status === 201, `booking layanan 120 menit gagal: ${created.status} ${JSON.stringify(created.json)}`);
     const id = created.json.booking.id;
+    const lockedWhilePending = await createBooking(motos[7].motorcycleId, "anak-elang-jakarta", "diagnostic", addDays(today, 7), "13:00");
+    assert(lockedWhilePending.status === 409, `motor yang sedang PENDING harus terkunci, dapat ${lockedWhilePending.status}`);
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "IN_PROGRESS" })).status === 409, "PENDING tidak boleh langsung dikerjakan");
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "COMPLETED" })).status === 409, "PENDING tidak boleh langsung selesai");
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "CONFIRMED" })).status === 200, "konfirmasi gagal");
@@ -300,6 +314,8 @@ async function main() {
     assert((await patchAsAdmin(id, "anak-elang-jakarta", { status: "IN_PROGRESS" })).status === 409, "COMPLETED harus final");
     const afterDone = await api(`/api/dealers/anak-elang-jakarta/availability?date=${targetDate}&serviceId=general-service`);
     assert(afterDone.status === 200 && afterDone.json.activeBookings === 0, "booking selesai tidak boleh lagi memakai slot");
+    const rebookAfterDone = await createBooking(motos[7].motorcycleId, "anak-elang-jakarta", "diagnostic", addDays(today, 7), "13:00");
+    assert(rebookAfterDone.status === 201, `motor harus bisa booking lagi setelah COMPLETED, dapat ${rebookAfterDone.status}`);
   });
 
   await test("Dealer non-resmi tidak tampil di /api/dealers dan booking ditolak", async () => {

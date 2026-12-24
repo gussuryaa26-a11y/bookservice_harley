@@ -30,6 +30,7 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - **Kuota per gelombang:** setiap gelombang punya kuota `slotCapacity` (saat ini **4 slot untuk semua dealer**, disimpan per dealer agar mudah disesuaikan nanti). Booking aktif (`PENDING`, `CONFIRMED`, `IN_PROGRESS`) memakai kuota gelombangnya masing-masing; `CANCELLED`/`COMPLETED` tidak. Jika kuota gelombang penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
 - **Durasi layanan hanya estimasi informasi** (Diagnosa 60 mnt, Servis Rem/Ganti Ban 90 mnt, Servis Berkala 120 mnt, Stage 1 180 mnt); kapasitas tidak dihitung dengan overlap durasi.
 - Kuota tiap gelombang terpisah: gelombang 09:00 penuh tidak mengurangi kuota gelombang 11:00.
+- **Satu motor hanya boleh punya satu booking servis aktif** (`PENDING`, `CONFIRMED`, atau `IN_PROGRESS`) pada satu waktu — lintas tanggal dan lintas gelombang. Booking baru untuk motor yang sama ditolak `409` sampai booking aktifnya `COMPLETED` (servis selesai) atau `CANCELLED` (dibatalkan).
 - `PENDING → CONFIRMED` tidak mengecek kapasitas ulang karena kuota gelombang sudah dipesan sejak PENDING.
 - `CONFIRMED → PENDING` tidak melepas slot; `CANCELLED` melepas slot.
 - Setelah `IN_PROGRESS`, satu-satunya aksi adalah **Selesaikan servis**.
@@ -70,9 +71,9 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 
 | Peran | Nama | Email | Password | Catatan |
 |---|---|---|---|---|
-| Rider | Raka Pratama | `raka@hdservice.id` | `Raka1234` | 2 motor; tempat tinggal Jakarta Selatan; booking `PENDING` (HD-0007), `CONFIRMED` (HD-0002, HD-0006), `IN_PROGRESS` (HD-0001), `COMPLETED` (HD-0005), `CANCELLED` (riwayat) |
-| Rider | Dimas Saputra | `dimas@hdservice.id` | `Dimas1234` | 1 motor; tempat tinggal Bandung; `HD-0008` Pending menunggu suku cadang |
-| Admin Dealer | — | pilih dealer di formulir | PIN `1234` | Mis. Indomobil Jakarta: Pending HD-0003/0007/0008, Confirmed HD-0002, Sedang dikerjakan HD-0001, contoh pembatalan HD-0004 |
+| Rider | Raka Pratama | `raka@hdservice.id` | `Raka1234` | 2 motor; tempat tinggal Jakarta Selatan; `HD-0001` `IN_PROGRESS` (Street Glide), `HD-0002` `CONFIRMED` (Pan America), `HD-0005`/`HD-0009`/`HD-0011` `COMPLETED`, `HD-0006`/`HD-0007` `CANCELLED`. Kedua motor sedang terkunci booking aktif sehingga tidak bisa booking baru sampai selesai/dibatalkan |
+| Rider | Dimas Saputra | `dimas@hdservice.id` | `Dimas1234` | 1 motor; tempat tinggal Bandung; `HD-0008` `PENDING` menunggu suku cadang (motor terkunci) |
+| Admin Dealer | — | pilih dealer di formulir | PIN `1234` | Mis. Indomobil Jakarta: Pending HD-0003/0008, Confirmed HD-0002, Sedang dikerjakan HD-0001, pembatalan HD-0004/0006/0007 |
 
 Klik kartu akun demo di halaman login untuk mengisi otomatis. Tanggal demo relatif terhadap hari saat `npm run db:seed` dijalankan (WIB).
 
@@ -147,7 +148,7 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 
 - **BR-01, BR-02 (tanpa riwayat), BR-03, BR-04** tetap berlaku.
 - **BR-05** kapasitas slot: booking aktif pemakai slot = `PENDING`, `CONFIRMED`, `IN_PROGRESS`; dihitung per gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00 dalam jam buka), kuota per gelombang = `slotCapacity` (4 untuk semua dealer).
-- **BR-06** double-booking: dicek saat booking dibuat (gelombang penuh → `409`) dan motor yang sama tidak boleh punya dua booking aktif di tanggal yang sama.
+- **BR-06** anti double-booking: dicek saat booking dibuat (gelombang penuh → `409`) dan **satu motor tidak boleh punya lebih dari satu booking aktif lintas tanggal/gelombang**; `COMPLETED`/`CANCELLED` membebaskan motor.
 - **BR-07, BR-08** (stok bebas, reservasi, transfer/inden) tidak berlaku — ketersediaan suku cadang menjadi keputusan manual Admin (Pending/Cancel).
 - **BR-09** disederhanakan: satu-satunya urutan status pengerjaan adalah `CONFIRMED → IN_PROGRESS → COMPLETED`; `IN_PROGRESS` hanya dari `CONFIRMED`, `COMPLETED` hanya dari `IN_PROGRESS`.
 - Scoping admin per dealer & alasan pending/pembatalan wajib untuk cancel tetap diterapkan.

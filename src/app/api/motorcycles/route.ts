@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jsonError, readJson } from "@/lib/http";
 import { validateMotorcycleInput, type MotorcycleInput } from "@/lib/motorcycle-validation";
+import { ACTIVE_RIDER_STATUSES } from "@/lib/constants";
 import { getRiderSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,10 @@ export async function GET() {
     rider: rider.name,
     motorcycles: motorcycles.map((moto) => {
       const lastCompleted = moto.bookings.find((b) => b.status === "COMPLETED") ?? null;
-      const active = moto.bookings.filter((b) => b.status !== "COMPLETED");
+      // Booking aktif = PENDING, CONFIRMED, IN_PROGRESS. CANCELLED dan COMPLETED tidak mengunci motor.
+      const active = moto.bookings
+        .filter((b) => ACTIVE_RIDER_STATUSES.includes(b.status))
+        .sort((a, b) => `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`));
       return {
         id: moto.id,
         vin: moto.vin,

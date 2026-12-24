@@ -118,11 +118,18 @@ export async function POST(request: Request) {
         );
       }
 
+      // Satu motor hanya boleh memiliki satu booking aktif pada satu waktu (lintas tanggal & gelombang).
+      // Booking CANCELLED/COMPLETED tidak mengunci motor.
       const sameBike = await tx.booking.findFirst({
-        where: { motorcycleId, date, status: { in: ACTIVE_RIDER_STATUSES } },
+        where: { motorcycleId, status: { in: ACTIVE_RIDER_STATUSES } },
+        select: { code: true, status: true, date: true, timeSlot: true },
       });
       if (sameBike) {
-        throw new ApiError("Motor ini masih memiliki booking aktif pada tanggal tersebut.", 409, { field: "date" });
+        throw new ApiError(
+          `Motor ini masih memiliki booking servis aktif (${sameBike.code} · ${sameBike.status === "PENDING" ? "Menunggu konfirmasi" : sameBike.status === "CONFIRMED" ? "Terkonfirmasi" : "Sedang dikerjakan"} · ${sameBike.date} ${sameBike.timeSlot}). Selesaikan atau batalkan booking tersebut sebelum membuat booking baru.`,
+          409,
+          { field: "motorcycleId" },
+        );
       }
 
       const code = await nextBookingCode(tx);

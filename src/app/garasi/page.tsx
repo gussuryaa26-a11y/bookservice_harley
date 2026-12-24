@@ -488,9 +488,19 @@ function GarageContent() {
                   )}
 
                   <div className="mt-[var(--space-m)] flex flex-wrap items-center gap-[var(--space-2xs)] border-t border-line pt-[var(--space-s)]">
-                    <Link href={`/booking?motor=${moto.id}`} className="btn btn-primary btn-sm">
-                      <CalendarCheck size={15} aria-hidden="true" /> Booking servis
-                    </Link>
+                    {moto.activeBookings > 0 ? (
+                      <span
+                        className="btn btn-secondary btn-sm cursor-not-allowed opacity-70"
+                        aria-disabled="true"
+                        title="Selesaikan atau batalkan booking aktif terlebih dahulu sebelum membuat booking baru."
+                      >
+                        <CalendarCheck size={15} aria-hidden="true" /> Booking terkunci
+                      </span>
+                    ) : (
+                      <Link href={`/booking?motor=${moto.id}`} className="btn btn-primary btn-sm">
+                        <CalendarCheck size={15} aria-hidden="true" /> Booking servis
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() => startEdit(moto)}
