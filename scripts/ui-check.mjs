@@ -52,6 +52,29 @@ await run("Root / mengarah ke /masuk", async () => {
   await shot(page, "sys-login-dark.png");
 });
 
+await run("Daftar akun rider baru → langsung masuk /rider (empty state) → keluar", async () => {
+  const stamp = String(Date.now()).slice(-4);
+  const suffix = stamp.split("").map((d) => "abcdefghij"[Number(d)]).join("");
+  const name = `Budi ${suffix}`;
+  const email = `budi.${stamp}.${Date.now()}@example.com`;
+  await page.getByRole("button", { name: /daftar akun baru/i }).click();
+  await page.locator("#reg-name").waitFor();
+  await page.fill("#reg-name", name);
+  await page.fill("#reg-email", email);
+  await page.fill("#reg-phone", "0812-3456-7890");
+  await page.fill("#reg-password", "Rahasia123");
+  await page.fill("#reg-confirm", "Rahasia123");
+  await shot(page, "sys-register.png");
+  await page.getByRole("button", { name: /daftar & masuk ke workspace rider/i }).click();
+  await page.waitForURL("**/rider");
+  await page.getByRole("heading", { name: /mulai dari motor anda/i }).waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, "sys-rider-new-empty.png");
+  await page.getByRole("button", { name: /keluar dari sistem/i }).click();
+  await page.waitForURL("**/masuk");
+  await page.getByRole("button", { name: /^Masuk$/i }).waitFor();
+});
+
 await run("Login rider demo Raka (email + password) → /rider dengan sidebar", async () => {
   const emailValue = await page.locator("#rider-email").inputValue();
   if (emailValue) throw new Error("Form email harus kosong sebelum akun demo dipilih");

@@ -98,6 +98,31 @@ async function main() {
     assert((await api("/api/motorcycles/lookup", { method: "POST", noAuth: true, body: { vin: "1HD1KBM13PB612345" } })).status === 401, "lookup tanpa sesi harus 401");
   });
 
+  await test("Pendaftaran rider baru: validasi, email & nama unik, password kuat, langsung dapat sesi", async () => {
+    const suffix = String(Date.now()).slice(-5);
+    const letters = suffix.split("").map((d) => "abcdefghij"[Number(d)]).join("");
+    const newEmail = `rider.${suffix}@example.com`;
+    const newName = `Rider ${letters}`;
+    const weak = await api("/api/auth/rider/register", { method: "POST", noAuth: true, body: { name: newName, email: newEmail, password: "12345678" } });
+    assert(weak.status === 422 && weak.json.errors?.password, "password tanpa huruf harus 422");
+    const shortPw = await api("/api/auth/rider/register", { method: "POST", noAuth: true, body: { name: newName, email: newEmail, password: "abc1" } });
+    assert(shortPw.status === 422 && shortPw.json.errors?.password, "password < 8 karakter harus 422");
+    const created = await api("/api/auth/rider/register", { method: "POST", noAuth: true, body: { name: newName, email: newEmail.toUpperCase(), phone: "0812-3456-7890", password: "Rahasia123" } });
+    assert(created.status === 201 && created.json.rider?.email === newEmail && created.json.rider?.name === newName, `registrasi gagal: ${created.status} ${JSON.stringify(created.json)}`);
+    assert(created.json.rider.homeAreaId === null && !("passwordHash" in created.json.rider), "profil awal pendaftar tidak sesuai");
+    const newCookieHeader = created.setCookie.find((c) => c.startsWith("hd_rider_session=")) || "";
+    assert(newCookieHeader && /HttpOnly/i.test(newCookieHeader), "registrasi harus langsung memberi cookie sesi HttpOnly");
+    const dupEmail = await api("/api/auth/rider/register", { method: "POST", noAuth: true, body: { name: `Lain ${letters}`, email: newEmail, password: "Rahasia123" } });
+    assert(dupEmail.status === 409 && dupEmail.json.errors?.email, "email duplikat harus 409");
+    const dupName = await api("/api/auth/rider/register", { method: "POST", noAuth: true, body: { name: newName, email: `lain.${suffix}@example.com`, password: "Rahasia123" } });
+    assert(dupName.status === 409 && dupName.json.errors?.name, "nama duplikat harus 409");
+    const savedCookie = riderCookie;
+    riderCookie = newCookieHeader.split(";")[0];
+    const me = await api("/api/auth/rider/me");
+    riderCookie = savedCookie;
+    assert(me.status === 200 && me.json.rider.email === newEmail, "sesi pendaftar baru tidak valid");
+  });
+
   await test("Lokasi tempat tinggal rider: validasi area, butuh sesi, tersimpan untuk rekomendasi dealer", async () => {
     assert((await api("/api/rider/location", { method: "PATCH", noAuth: true, body: { areaId: "bandung" } })).status === 401, "tanpa sesi harus 401");
     const invalid = await api("/api/rider/location", { method: "PATCH", body: { areaId: "kota-fiktif" } });

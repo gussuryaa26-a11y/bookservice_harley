@@ -37,8 +37,9 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 ## 2. Fitur
 
 ### Login
-- Halaman `/masuk` satu kolom terpusat: pemilih peran **Rider / Admin Dealer**, formulir, dan 2 akun demo ringkas di bawah formulir.
+- Halaman `/masuk` satu kolom terpusat: pemilih peran **Rider / Admin Dealer**, formulir, dan 2 akun demo ringkas di bawah formulir login.
 - **Rider:** email + password (hash `scrypt` + salt); sesi cookie `HttpOnly` bertanda tangan HMAC-SHA256 (`SESSION_SECRET`), berlaku 7 hari.
+- **Daftar akun rider baru:** pada peran Rider terdapat mode **Masuk / Daftar akun baru**. Pendaftaran meminta nama lengkap (unik), email (unik), nomor WhatsApp (opsional), password minimal 8 karakter berisi huruf & angka, dan konfirmasi password. Setelah berhasil, akun langsung masuk ke workspace rider dengan garasi kosong (empty state). URL dapat diakses langsung lewat `/masuk?peran=rider&mode=daftar`.
 - **Admin Dealer:** pilih dealer + PIN demo `1234`; akses dibatasi ke dealer tersebut.
 
 ### Dashboard Rider
@@ -120,7 +121,8 @@ Database lokal memakai **SQLite via Prisma**; skema siap dipindah ke **Supabase 
 
 | Method & path | Keterangan |
 | --- | --- |
-| `POST /api/auth/rider/login` · `GET /api/auth/rider/me` · `POST /api/auth/logout` | Login email/password, profil sesi, hapus cookie |
+| `POST /api/auth/rider/login` · `POST /api/auth/rider/register` | Login email/password · daftar akun rider baru (langsung set cookie sesi) |
+| `GET /api/auth/rider/me` · `POST /api/auth/logout` | Profil sesi rider · hapus cookie |
 | `PATCH /api/rider/location` | Simpan kota tempat tinggal `{ areaId }` |
 | `GET /api/dealers?island=&city=&q=&date=` · `GET /api/dealers/:id/availability?date=` | Dealer resmi, sisa bay & slot jam |
 | `GET /api/services` | Paket servis harga tetap |
@@ -162,7 +164,7 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 ```text
 prisma/            schema.prisma (Dealer, Rider, ServiceType, Motorcycle, Booking)
                    seed.ts
-scripts/           smoke-test.mjs (11 skenario) · ui-check.mjs (9 alur + screenshot)
+scripts/           smoke-test.mjs (12 skenario) · ui-check.mjs (10 alur + screenshot)
 src/app/           masuk, rider, garasi, booking, dealer, admin, admin/antrean, admin/order/[id], api/*
 src/components/    app-shell, admin-queue, booking-card, providers, role-gate, status-badge, theme-toggle
 src/lib/           auth, password, availability (bay), bookings, constants, home-areas, geo, http, prisma, types

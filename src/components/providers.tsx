@@ -95,11 +95,19 @@ interface RiderLoginResult {
   fieldErrors?: Record<string, string>;
 }
 
+export interface RiderRegisterInput {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+}
+
 interface SessionContextValue extends Session {
   hydrated: boolean;
   isRider: boolean;
   isAdmin: boolean;
   loginRider: (email: string, password: string) => Promise<RiderLoginResult>;
+  registerRider: (input: RiderRegisterInput) => Promise<RiderLoginResult>;
   loginAdmin: (dealerId: string, dealerName: string) => void;
   updateRiderLocation: (areaId: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -263,6 +271,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [persist],
   );
 
+  const registerRider = useCallback(
+    async (input: RiderRegisterInput): Promise<RiderLoginResult> => {
+      try {
+        const res = await fetch("/api/auth/rider/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.rider) {
+          return { ok: false, error: data.error || "Pendaftaran belum berhasil.", fieldErrors: data.errors };
+        }
+        persist({
+          role: "rider",
+          ...riderFields(data.rider as RiderApiProfile),
+          dealerId: null,
+          dealerName: null,
+        });
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Server tidak dapat dihubungi. Periksa koneksi Anda lalu coba lagi." };
+      }
+    },
+    [persist],
+  );
+
   const loginAdmin = useCallback(
     (dealerId: string, dealerName: string) => {
       persist({
@@ -323,11 +357,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isRider: session.role === "rider",
       isAdmin: session.role === "admin",
       loginRider,
+      registerRider,
       loginAdmin,
       updateRiderLocation,
       logout,
     }),
-    [session, hydrated, loginRider, loginAdmin, updateRiderLocation, logout],
+    [session, hydrated, loginRider, registerRider, loginAdmin, updateRiderLocation, logout],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

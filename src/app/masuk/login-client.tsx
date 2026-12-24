@@ -10,6 +10,7 @@ import {
   EyeOff,
   KeyRound,
   LoaderCircle,
+  Plus,
   ShieldCheck,
   UserRound,
   Wrench,
@@ -43,21 +44,37 @@ export function LoginClient() {
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("peran") === "admin" ? "admin" : "rider";
   const nextParam = searchParams.get("next");
-  const { loginRider, loginAdmin } = useSession();
+  const modeParam = searchParams.get("mode") === "daftar" ? "daftar" : "masuk";
+  const { loginRider, registerRider, loginAdmin } = useSession();
   const { toast } = useToast();
 
   const [dealerRole, setDealerRole] = useState<"rider" | "admin">(roleParam);
+  const [riderMode, setRiderMode] = useState<"login" | "register">(modeParam === "daftar" ? "register" : "login");
   useEffect(() => {
     setDealerRole(roleParam);
   }, [roleParam]);
+  useEffect(() => {
+    setRiderMode(modeParam === "daftar" ? "register" : "login");
+  }, [modeParam]);
 
-  /* ---------- Rider ---------- */
+  /* ---------- Rider: masuk ---------- */
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [riderError, setRiderError] = useState("");
   const [riderFieldErrors, setRiderFieldErrors] = useState<Record<string, string>>({});
   const [riderBusy, setRiderBusy] = useState(false);
+
+  /* ---------- Rider: daftar akun baru ---------- */
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [regConfirm, setRegConfirm] = useState("");
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [regError, setRegError] = useState("");
+  const [regFieldErrors, setRegFieldErrors] = useState<Record<string, string>>({});
+  const [regBusy, setRegBusy] = useState(false);
 
   /* ---------- Admin ---------- */
   const [dealers, setDealers] = useState<DealerOption[]>([]);
@@ -102,15 +119,71 @@ export function LoginClient() {
     // Perbarui URL tanpa navigasi RSC agar isi formulir yang sedang diketik tidak hilang/remount.
     const params = new URLSearchParams();
     params.set("peran", target);
+    if (target === "rider" && riderMode === "register") params.set("mode", "daftar");
+    if (nextParam) params.set("next", nextParam);
+    window.history.replaceState(null, "", `/masuk?${params.toString()}`);
+  };
+
+  const switchRiderMode = (mode: "login" | "register") => {
+    setRiderMode(mode);
+    setRiderError("");
+    setRiderFieldErrors({});
+    setRegError("");
+    setRegFieldErrors({});
+    const params = new URLSearchParams();
+    params.set("peran", "rider");
+    if (mode === "register") params.set("mode", "daftar");
     if (nextParam) params.set("next", nextParam);
     window.history.replaceState(null, "", `/masuk?${params.toString()}`);
   };
 
   const fillDemoRider = (account: (typeof DEMO_RIDER_ACCOUNTS)[number]) => {
+    setRiderMode("login");
     setEmail(account.email);
     setPassword(account.password);
     setRiderError("");
     setRiderFieldErrors({});
+  };
+
+  const handleRegisterSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const name = regName.replace(/\s+/g, " ").trim();
+    const cleanEmail = regEmail.trim().toLowerCase();
+    const phone = regPhone.trim();
+    const errors: Record<string, string> = {};
+    if (name.length < 2) errors.name = "Nama lengkap minimal 2 karakter.";
+    else if (name.length > 60) errors.name = "Nama lengkap maksimal 60 karakter.";
+    else if (!/^[A-Za-zÀ-ÿ.' -]+$/.test(name)) errors.name = "Nama hanya boleh berisi huruf, spasi, titik, apostrof, atau tanda hubung.";
+    if (!cleanEmail) errors.email = "Email wajib diisi.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) errors.email = "Format email tidak valid.";
+    if (phone && (phone.length < 8 || phone.length > 20 || !/^[0-9+() -]+$/.test(phone))) errors.phone = "Nomor WhatsApp tidak valid. Contoh: 0812-3456-7890.";
+    if (regPassword.length < 8) errors.password = "Password minimal 8 karakter.";
+    else if (!/[A-Za-z]/.test(regPassword) || !/[0-9]/.test(regPassword)) errors.password = "Password harus mengandung huruf dan angka.";
+    if (!regConfirm) errors.confirm = "Konfirmasi password wajib diisi.";
+    else if (regConfirm !== regPassword) errors.confirm = "Konfirmasi password tidak sama dengan password.";
+    if (Object.keys(errors).length > 0) {
+      setRegFieldErrors(errors);
+      setRegError("");
+      const first = ["name", "email", "phone", "password", "confirm"].find((key) => errors[key]);
+      if (first) document.getElementById(`reg-${first}`)?.focus();
+      return;
+    }
+    setRegError("");
+    setRegFieldErrors({});
+    setRegBusy(true);
+    const result = await registerRider({ name, email: cleanEmail, phone: phone || undefined, password: regPassword });
+    setRegBusy(false);
+    if (!result.ok) {
+      const message = result.error || "Pendaftaran belum berhasil.";
+      if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
+        setRegFieldErrors(result.fieldErrors);
+        const first = ["name", "email", "phone", "password"].find((key) => result.fieldErrors?.[key]);
+        if (first) document.getElementById(`reg-${first}`)?.focus();
+      } else setRegError(message);
+      return;
+    }
+    toast(`Akun berhasil dibuat. Selamat datang, ${name.split(" ")[0]}!`, "success");
+    router.push(safeNext(nextParam, "rider"));
   };
 
   const handleRiderSubmit = async (event: FormEvent) => {
@@ -252,6 +325,31 @@ export function LoginClient() {
             <div className="mt-4 border border-line bg-surface">
               <div className="p-5 sm:p-6">
                 {dealerRole === "rider" ? (
+                  <>
+                    <div className="mb-5 grid grid-cols-2 border border-line bg-base p-1" role="group" aria-label="Mode akun rider">
+                      <button
+                        type="button"
+                        onClick={() => switchRiderMode("login")}
+                        aria-pressed={riderMode === "login"}
+                        className={`inline-flex min-h-[40px] items-center justify-center gap-2 px-3 text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em] transition-colors ${
+                          riderMode === "login" ? "bg-ink text-base" : "text-ink-2 hover:text-ink"
+                        }`}
+                      >
+                        <UserRound size={16} aria-hidden="true" /> Masuk
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => switchRiderMode("register")}
+                        aria-pressed={riderMode === "register"}
+                        className={`inline-flex min-h-[40px] items-center justify-center gap-2 px-3 text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em] transition-colors ${
+                          riderMode === "register" ? "bg-ink text-base" : "text-ink-2 hover:text-ink"
+                        }`}
+                      >
+                        <Plus size={16} aria-hidden="true" /> Daftar akun baru
+                      </button>
+                    </div>
+
+                    {riderMode === "login" ? (
                   <form onSubmit={handleRiderSubmit} noValidate>
                     <h2 className="font-display text-[length:var(--step-2)] font-bold uppercase leading-none">Masuk dengan email</h2>
                     <p className="mt-2 text-[length:var(--step--1)] leading-relaxed text-ink-2">
@@ -375,11 +473,73 @@ export function LoginClient() {
                       </p>
                     </div>
                   </form>
+                    ) : (
+                      <form onSubmit={handleRegisterSubmit} noValidate>
+                        <h2 className="font-display text-[length:var(--step-2)] font-bold uppercase leading-none">Daftar akun rider baru</h2>
+                        <p className="mt-2 text-[length:var(--step--1)] leading-relaxed text-ink-2">
+                          Buat akun untuk menyimpan garasi dan booking servis. Setelah mendaftar Anda langsung masuk ke workspace rider.
+                        </p>
+
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                          <div className="field sm:col-span-2">
+                            <label htmlFor="reg-name">Nama lengkap</label>
+                            <input id="reg-name" name="name" type="text" autoComplete="name" className="input" placeholder="Contoh: Budi Santoso" value={regName} onChange={(event) => { setRegName(event.target.value); if (regFieldErrors.name) setRegFieldErrors((prev) => ({ ...prev, name: "" })); }} aria-invalid={regFieldErrors.name ? "true" : undefined} aria-describedby={regFieldErrors.name ? "reg-name-error" : "reg-name-hint"} disabled={regBusy} />
+                            {regFieldErrors.name ? <p id="reg-name-error" className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {regFieldErrors.name}</p> : <p id="reg-name-hint" className="field-hint">Nama harus unik karena dipakai sebagai identitas garasi dan booking Anda.</p>}
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="reg-email">Email</label>
+                            <input id="reg-email" name="email" type="email" inputMode="email" autoComplete="email" spellCheck={false} autoCapitalize="none" className="input" placeholder="nama@email.com" value={regEmail} onChange={(event) => { setRegEmail(event.target.value); if (regFieldErrors.email) setRegFieldErrors((prev) => ({ ...prev, email: "" })); }} aria-invalid={regFieldErrors.email ? "true" : undefined} aria-describedby={regFieldErrors.email ? "reg-email-error" : undefined} disabled={regBusy} />
+                            {regFieldErrors.email && <p id="reg-email-error" className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {regFieldErrors.email}</p>}
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="reg-phone">Nomor WhatsApp <span className="optional">(opsional)</span></label>
+                            <input id="reg-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" className="input" placeholder="0812-3456-7890" value={regPhone} onChange={(event) => { setRegPhone(event.target.value); if (regFieldErrors.phone) setRegFieldErrors((prev) => ({ ...prev, phone: "" })); }} aria-invalid={regFieldErrors.phone ? "true" : undefined} aria-describedby={regFieldErrors.phone ? "reg-phone-error" : undefined} disabled={regBusy} />
+                            {regFieldErrors.phone && <p id="reg-phone-error" className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {regFieldErrors.phone}</p>}
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="reg-password">Password</label>
+                            <div className="relative">
+                              <input id="reg-password" name="new-password" type={showRegPassword ? "text" : "password"} autoComplete="new-password" className="input pr-12" placeholder="Minimal 8 karakter" value={regPassword} onChange={(event) => { setRegPassword(event.target.value); if (regFieldErrors.password) setRegFieldErrors((prev) => ({ ...prev, password: "" })); }} aria-invalid={regFieldErrors.password ? "true" : undefined} aria-describedby={regFieldErrors.password ? "reg-password-error reg-password-hint" : "reg-password-hint"} disabled={regBusy} />
+                              <button type="button" onClick={() => setShowRegPassword((value) => !value)} className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center text-ink-3 transition-colors hover:text-ink" aria-label={showRegPassword ? "Sembunyikan password" : "Tampilkan password"} aria-pressed={showRegPassword} disabled={regBusy}>
+                                {showRegPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                              </button>
+                            </div>
+                            {regFieldErrors.password ? <p id="reg-password-error" className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {regFieldErrors.password}</p> : <p id="reg-password-hint" className="field-hint">Minimal 8 karakter, mengandung huruf dan angka.</p>}
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor="reg-confirm">Konfirmasi password</label>
+                            <input id="reg-confirm" name="confirm-password" type={showRegPassword ? "text" : "password"} autoComplete="new-password" className="input" placeholder="Ulangi password" value={regConfirm} onChange={(event) => { setRegConfirm(event.target.value); if (regFieldErrors.confirm) setRegFieldErrors((prev) => ({ ...prev, confirm: "" })); }} aria-invalid={regFieldErrors.confirm ? "true" : undefined} aria-describedby={regFieldErrors.confirm ? "reg-confirm-error" : undefined} disabled={regBusy} />
+                            {regFieldErrors.confirm && <p id="reg-confirm-error" className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {regFieldErrors.confirm}</p>}
+                          </div>
+                        </div>
+
+                        {regError && (
+                          <p className="field-error mt-4" role="alert"><AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {regError}</p>
+                        )}
+
+                        <button type="submit" className="btn btn-primary btn-lg btn-block mt-5" aria-busy={regBusy} disabled={regBusy}>
+                          {regBusy ? <LoaderCircle size={19} className="animate-spin" aria-hidden="true" /> : <Plus size={19} aria-hidden="true" />}
+                          {regBusy ? "Membuat akun…" : "Daftar & masuk ke workspace rider"}
+                        </button>
+
+                        <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-line pt-4 text-[length:var(--step--1)] text-ink-3">
+                          Sudah punya akun?
+                          <button type="button" onClick={() => switchRiderMode("login")} className="inline-flex min-h-[36px] items-center font-semibold text-accent-text underline decoration-1 underline-offset-4 hover:text-ink">
+                            Masuk di sini
+                          </button>
+                        </p>
+                      </form>
+                    )}
+                  </>
                 ) : (
                   <form onSubmit={handleAdminSubmit} noValidate>
                     <h2 className="font-display text-[length:var(--step-2)] font-bold uppercase leading-none">Kredensial admin dealer</h2>
                     <p className="mt-2 text-[length:var(--step--1)] leading-relaxed text-ink-2">
-                      Setiap admin hanya dapat mengakses antrean, work order, dan stok cabangnya sendiri.
+                      Setiap admin hanya dapat mengakses antrean dan booking cabangnya sendiri.
                     </p>
 
                     <div className="mt-5 flex flex-col gap-5">
