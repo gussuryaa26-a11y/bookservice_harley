@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { AdminQueueClient } from "./antrean-client";
 
 export const metadata: Metadata = {
-  title: "Antrean Work Order",
-  description: "Kelola antrean booking dan work order dealer berdasarkan status, jadwal, dan prioritas tindakan.",
+  title: "Antrean Booking",
+  description: "Kelola antrean booking dealer: konfirmasi, pending, batalkan, mulai dikerjakan, atau tandai selesai.",
 };
 
 export default function AdminQueuePage() {

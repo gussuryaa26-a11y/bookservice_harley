@@ -202,10 +202,10 @@ await run("Logout Dimas → login admin (Indomobil, PIN 1234) → /admin", async
   await shot(page, "sys-admin-overview.png", true);
 });
 
-await run("Sidebar admin → Antrean Work Order + filter status Pending", async () => {
-  await page.locator("#app-sidebar").getByRole("link", { name: "Antrean Work Order", exact: true }).click();
+await run("Sidebar admin → Antrean Booking + filter status Pending", async () => {
+  await page.locator("#app-sidebar").getByRole("link", { name: "Antrean Booking", exact: true }).click();
   await page.waitForURL("**/admin/antrean");
-  await page.getByRole("heading", { name: /antrean work order/i }).waitFor();
+  await page.getByRole("heading", { name: /antrean booking/i }).first().waitFor();
   const sidebarText = await page.locator("#app-sidebar").innerText();
   if (/stok suku cadang/i.test(sidebarText)) throw new Error("Menu stok masih tampil di sidebar admin");
   await page.getByRole("button", { name: /menunggu konfirmasi/i }).click();
@@ -244,9 +244,9 @@ await run("Login admin mobile (terang) + buka drawer navigasi", async () => {
   await shot(mobile.page, "sys-admin-mobile-nav.png");
   const sidebarVisible = await mobile.page.locator("#app-sidebar").evaluate((el) => el.getBoundingClientRect().x >= 0);
   if (!sidebarVisible) throw new Error("Drawer sidebar tidak terbuka");
-  await mobile.page.locator("#app-sidebar").getByRole("link", { name: "Antrean Work Order", exact: true }).click();
+  await mobile.page.locator("#app-sidebar").getByRole("link", { name: "Antrean Booking", exact: true }).click();
   await mobile.page.waitForURL("**/admin/antrean");
-  await mobile.page.getByRole("heading", { name: /antrean work order/i }).waitFor();
+  await mobile.page.getByRole("heading", { name: /antrean booking/i }).first().waitFor();
   await mobile.page.waitForTimeout(600);
   await shot(mobile.page, "sys-admin-queue-mobile.png");
 });

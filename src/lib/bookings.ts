@@ -6,12 +6,6 @@ export const BOOKING_INCLUDE = {
   motorcycle: true,
   dealer: true,
   service: true,
-  workOrder: {
-    include: {
-      estimateItems: { orderBy: { createdAt: "asc" } },
-      events: { orderBy: { createdAt: "desc" } },
-    },
-  },
 } satisfies Prisma.BookingInclude;
 
 export type BookingDetail = Prisma.BookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;

@@ -1,4 +1,4 @@
-// H-D Service Hub Indonesia — skema data (mode fokus booking servis)
+// H-D Service Hub Indonesia — skema data (sistem booking servis online)
 // Lokal: SQLite (prisma/dev.db). Untuk Supabase/PostgreSQL, ubah provider menjadi "postgresql"
 // dan gunakan DATABASE_URL dari Supabase (lihat README).
 
@@ -12,7 +12,7 @@ datasource db {
 }
 
 model Dealer {
-  id           String      @id
+  id           String    @id
   name         String
   shortName    String
   city         String
@@ -22,13 +22,12 @@ model Dealer {
   phone        String
   latitude     Float
   longitude    Float
-  isOfficial   Boolean     @default(true)
+  isOfficial   Boolean   @default(true)
   totalBays    Int
   hoursJson    String
   workshopNote String?
-  createdAt    DateTime    @default(now())
+  createdAt    DateTime  @default(now())
   bookings     Booking[]
-  workOrders   WorkOrder[]
 }
 
 model Rider {
@@ -82,67 +81,22 @@ model Booking {
   serviceId        String
   date             String // YYYY-MM-DD (waktu lokal dealer)
   timeSlot         String // HH:mm
-  status           String      @default("PENDING")
+  status           String      @default("PENDING") // PENDING | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
   statusReason     String? // alasan pending / pembatalan dari admin
-  notes            String?
+  notes            String? // catatan rider
   mileageAtService Int?
-  estimatedTotal   Int         @default(0)
+  estimatedTotal   Int         @default(0) // harga paket (informasi, bukan tagihan final)
   confirmedAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
   cancelledAt      DateTime?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
   motorcycle       Motorcycle  @relation(fields: [motorcycleId], references: [id])
   dealer           Dealer      @relation(fields: [dealerId], references: [id])
   service          ServiceType @relation(fields: [serviceId], references: [id])
-  workOrder        WorkOrder?
 
   @@index([dealerId, date])
   @@index([riderName])
   @@index([motorcycleId])
-}
-
-model WorkOrder {
-  id                       String          @id @default(cuid())
-  bookingId                String          @unique
-  dealerId                 String
-  status                   String          @default("CHECKED_IN")
-  technicianNote           String?
-  estimatedTotal           Int             @default(0)
-  additionalEstimateStatus String          @default("NONE") // NONE | PENDING | APPROVED | REJECTED
-  additionalEstimateNote   String?
-  checkedInAt              DateTime        @default(now())
-  completedAt              DateTime?
-  createdAt                DateTime        @default(now())
-  updatedAt                DateTime        @updatedAt
-  booking                  Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  dealer                   Dealer          @relation(fields: [dealerId], references: [id])
-  events                   WorkOrderEvent[]
-  estimateItems            EstimateItem[]
-
-  @@index([dealerId, status])
-}
-
-model WorkOrderEvent {
-  id          String    @id @default(cuid())
-  workOrderId String
-  status      String
-  note        String?
-  actor       String    @default("Sistem")
-  createdAt   DateTime  @default(now())
-  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-
-  @@index([workOrderId])
-}
-
-model EstimateItem {
-  id          String    @id @default(cuid())
-  workOrderId String
-  kind        String // JASA | PART
-  description String
-  qty         Int       @default(1)
-  unitPrice   Int
-  createdAt   DateTime  @default(now())
-  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-
-  @@index([workOrderId])
 }

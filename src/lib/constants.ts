@@ -1,88 +1,60 @@
 // Konstanta domain yang aman dipakai di client maupun server.
 
-export const STATUS_ORDER = [
-  "PENDING",
-  "CONFIRMED",
-  "CHECKED_IN",
-  "DIAGNOSING",
-  "WAITING_APPROVAL",
-  "IN_PROGRESS",
-  "QC",
-  "READY_FOR_PICKUP",
-  "COMPLETED",
-  "CANCELLED",
-] as const;
+export const STATUS_ORDER = ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const;
 
 export type BookingStatus = (typeof STATUS_ORDER)[number];
 
-/** Status yang menempati bay servis: aktif setelah dikonfirmasi, di luar READY_FOR_PICKUP, COMPLETED, CANCELLED. */
-export const ACTIVE_BAY_STATUSES: string[] = [
-  "CONFIRMED",
-  "CHECKED_IN",
-  "DIAGNOSING",
-  "WAITING_APPROVAL",
-  "IN_PROGRESS",
-  "QC",
-];
+/** Status yang menempati bay servis: booking terkonfirmasi dan yang sedang dikerjakan. */
+export const ACTIVE_BAY_STATUSES: string[] = ["CONFIRMED", "IN_PROGRESS"];
 
 /** Status akhir: booking tidak lagi aktif. */
 export const TERMINAL_STATUSES: string[] = ["COMPLETED", "CANCELLED"];
 
 /** Semua status yang masih berjalan (termasuk PENDING). */
-export const ACTIVE_RIDER_STATUSES: string[] = STATUS_ORDER.filter((s) => !TERMINAL_STATUSES.includes(s));
+export const ACTIVE_RIDER_STATUSES: string[] = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
 
 export function isBookingActive(status: string): boolean {
   return !TERMINAL_STATUSES.includes(status);
 }
 
+/**
+ * Booking rider dianggap "Aktif / Akan datang" bila PENDING, IN_PROGRESS, atau CONFIRMED yang tanggalnya belum lewat.
+ * CONFIRMED yang tanggalnya sudah lewat otomatis masuk Riwayat.
+ */
+export function isRiderBookingActive(status: string, date: string, today: string = todayJakartaKey()): boolean {
+  if (status === "PENDING" || status === "IN_PROGRESS") return true;
+  if (status === "CONFIRMED") return date >= today;
+  return false;
+}
+
 export const STATUS_LABELS: Record<string, string> = {
   PENDING: "Menunggu konfirmasi",
   CONFIRMED: "Terkonfirmasi",
-  CANCELLED: "Dibatalkan",
-  CHECKED_IN: "Check-in",
-  DIAGNOSING: "Diagnosa",
-  WAITING_APPROVAL: "Menunggu persetujuan",
-  IN_PROGRESS: "Dikerjakan",
-  QC: "Quality check",
-  READY_FOR_PICKUP: "Siap diambil",
+  IN_PROGRESS: "Sedang dikerjakan",
   COMPLETED: "Selesai",
+  CANCELLED: "Dibatalkan",
 };
 
 export const STATUS_HINTS: Record<string, string> = {
   PENDING: "Booking menunggu keputusan Admin Dealer (konfirmasi, pending, atau pembatalan).",
   CONFIRMED: "Slot sudah dikonfirmasi dealer. Datang sesuai jadwal.",
+  IN_PROGRESS: "Rider sudah datang dan motor sedang dikerjakan di dealer.",
+  COMPLETED: "Pengerjaan servis telah selesai.",
   CANCELLED: "Booking dibatalkan. Lihat alasan pembatalan dari dealer.",
-  CHECKED_IN: "Motor sudah diterima di bengkel.",
-  DIAGNOSING: "Teknisi sedang memeriksa kondisi motor.",
-  WAITING_APPROVAL: "Ada estimasi biaya tambahan yang menunggu keputusan Anda.",
-  IN_PROGRESS: "Teknisi sedang mengerjakan servis.",
-  QC: "Motor sedang melewati pemeriksaan akhir.",
-  READY_FOR_PICKUP: "Motor siap diambil di dealer.",
-  COMPLETED: "Servis selesai.",
 };
 
-/** Transisi status work order yang diizinkan untuk Admin Dealer. */
+/** Transisi status booking yang diizinkan untuk Admin Dealer (selain aksi keputusan manual). */
 export const ADMIN_NEXT_STATUSES: Record<string, string[]> = {
   PENDING: [],
-  CONFIRMED: ["CHECKED_IN"],
-  CANCELLED: [],
-  CHECKED_IN: ["DIAGNOSING"],
-  DIAGNOSING: ["IN_PROGRESS", "WAITING_APPROVAL"],
-  WAITING_APPROVAL: [],
-  IN_PROGRESS: ["QC"],
-  QC: ["READY_FOR_PICKUP"],
-  READY_FOR_PICKUP: ["COMPLETED"],
+  CONFIRMED: ["IN_PROGRESS"],
+  IN_PROGRESS: ["COMPLETED"],
   COMPLETED: [],
+  CANCELLED: [],
 };
 
 export const STATUS_ACTION_LABELS: Record<string, string> = {
   CONFIRMED: "Konfirmasi booking",
-  CHECKED_IN: "Check-in motor",
-  DIAGNOSING: "Mulai diagnosa",
-  WAITING_APPROVAL: "Kirim estimasi ke rider",
-  IN_PROGRESS: "Mulai kerjakan",
-  QC: "Selesai dikerjakan",
-  READY_FOR_PICKUP: "Lulus QC — siap diambil",
+  IN_PROGRESS: "Mulai dikerjakan",
   COMPLETED: "Selesaikan servis",
 };
 
@@ -314,21 +286,15 @@ export function decodeVinPrefix(vin: string): { model: string; year: number } | 
 export function statusBadgeClass(status: string): string {
   switch (status) {
     case "PENDING":
-    case "WAITING_APPROVAL":
       return "badge badge-amber";
     case "CONFIRMED":
-    case "CHECKED_IN":
-    case "QC":
       return "badge badge-blue";
-    case "DIAGNOSING":
     case "IN_PROGRESS":
       return "badge badge-orange";
-    case "READY_FOR_PICKUP":
+    case "COMPLETED":
       return "badge badge-green";
     case "CANCELLED":
       return "badge badge-red";
-    case "COMPLETED":
-      return "badge badge-neutral";
     default:
       return "badge badge-neutral";
   }

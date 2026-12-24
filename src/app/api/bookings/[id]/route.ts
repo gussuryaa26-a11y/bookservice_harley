@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, isAdminRequest, jsonError, readJson, requireAdmin } from "@/lib/http";
 import { getDealerAvailability } from "@/lib/availability";
-import { ADMIN_NEXT_STATUSES, STATUS_LABELS } from "@/lib/constants";
+import { STATUS_LABELS } from "@/lib/constants";
 import { getBookingDetail } from "@/lib/bookings";
 import { getRiderSession } from "@/lib/auth";
 
@@ -29,17 +29,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 interface PatchBookingBody {
   status?: string;
   reason?: string;
-  technicianNote?: string;
-  eventNote?: string;
 }
 
 /**
  * PATCH /api/bookings/:id — aksi Admin Dealer.
- * Keputusan pra-layanan:
- *   - PENDING → CONFIRMED (cek kapasitas bay & slot) / CANCELLED (alasan wajib)
- *   - CONFIRMED → PENDING (alasan opsional) / CANCELLED (alasan wajib) / CHECKED_IN
- *   - CHECKED_IN / DIAGNOSING → CANCELLED (alasan wajib, sebelum pengerjaan)
- * Setelah CHECKED_IN berjalan transisi work order berurutan (ADMIN_NEXT_STATUSES).
+ * Alur status: PENDING → CONFIRMED → IN_PROGRESS → COMPLETED, atau CANCELLED (final).
+ *  - PENDING → CONFIRMED: cek kapasitas bay & slot.
+ *  - CONFIRMED → PENDING / CANCELLED (sebelum dikerjakan).
+ *  - CONFIRMED → IN_PROGRESS ("mulai dikerjakan").
+ *  - IN_PROGRESS → COMPLETED ("selesai").
+ *  - CANCELLED wajib alasan.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -52,83 +51,48 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const denied = requireAdmin(request, existing.dealerId);
   if (denied) return denied;
 
-  const targetStatus = body.status ? String(body.status).trim().toUpperCase() : null;
+  const targetStatus = body.status ? String(body.status).trim().toUpperCase() : "";
   const reason = String(body.reason ?? "").trim().slice(0, 500);
-  const note = body.eventNote ? String(body.eventNote).trim().slice(0, 500) : "";
-  const techNote =
-    body.technicianNote !== undefined ? String(body.technicianNote).trim().slice(0, 2000) : undefined;
+
+  if (!targetStatus) return jsonError("Status tujuan wajib diisi.", 400);
+  if (!Object.prototype.hasOwnProperty.call(STATUS_LABELS, targetStatus)) {
+    return jsonError("Status booking tidak dikenali.", 409);
+  }
 
   try {
-    // Hanya menyimpan catatan teknisi.
-    if (!targetStatus) {
-      if (techNote === undefined) return jsonError("Tidak ada perubahan yang dikirim.", 400);
-      const workOrder = await prisma.workOrder.findUnique({ where: { bookingId: id } });
-      if (!workOrder) return jsonError("Catatan teknisi baru bisa disimpan setelah motor check-in.", 409);
-      await prisma.workOrder.update({ where: { id: workOrder.id }, data: { technicianNote: techNote || null } });
-      const booking = await getBookingDetail(prisma, id);
-      return NextResponse.json({ booking, transitioned: false });
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(STATUS_LABELS, targetStatus)) {
-      return jsonError("Status booking tidak dikenali.", 409);
-    }
-
-    // ---------- Pembatalan (sebelum pengerjaan dimulai) ----------
+    // ---------- Pembatalan (hanya sebelum dikerjakan) ----------
     if (targetStatus === "CANCELLED") {
-      if (!["PENDING", "CONFIRMED", "CHECKED_IN", "DIAGNOSING"].includes(existing.status)) {
-        return jsonError(
-          "Booking hanya dapat dibatalkan selama status Pending, Terkonfirmasi, Check-in, atau Diagnosa (sebelum dikerjakan).",
-          409,
-        );
+      if (!["PENDING", "CONFIRMED"].includes(existing.status)) {
+        return jsonError("Booking hanya dapat dibatalkan selama berstatus Menunggu konfirmasi atau Terkonfirmasi (sebelum dikerjakan).", 409);
       }
-      if (reason.length < 3) {
-        return jsonError("Alasan pembatalan wajib diisi (minimal 3 karakter).", 422, { field: "reason" });
-      }
+      if (reason.length < 3) return jsonError("Alasan pembatalan wajib diisi (minimal 3 karakter).", 422, { field: "reason" });
       const booking = await prisma.$transaction(async (tx) => {
-        const current = await tx.booking.findUnique({ where: { id }, include: { workOrder: true } });
+        const current = await tx.booking.findUnique({ where: { id } });
         if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-        if (!["PENDING", "CONFIRMED", "CHECKED_IN", "DIAGNOSING"].includes(current.status)) {
+        if (!["PENDING", "CONFIRMED"].includes(current.status)) {
           throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
         }
-        await tx.booking.update({
-          where: { id },
-          data: { status: "CANCELLED", statusReason: reason, cancelledAt: new Date() },
-        });
-        if (current.workOrder) {
-          await tx.workOrder.update({
-            where: { id: current.workOrder.id },
-            data: {
-              status: "CANCELLED",
-              events: {
-                create: { status: "CANCELLED", note: `Booking dibatalkan: ${reason}`, actor: "Service Advisor" },
-              },
-            },
-          });
-        }
+        await tx.booking.update({ where: { id }, data: { status: "CANCELLED", statusReason: reason, cancelledAt: new Date() } });
         return getBookingDetail(tx, id);
       });
       return NextResponse.json({ booking, transitioned: true });
     }
 
-    // ---------- Penetapan / perubahan status PENDING ----------
+    // ---------- Penetapan / perubahan status PENDING (sebelum dikerjakan) ----------
     if (targetStatus === "PENDING") {
       if (!["PENDING", "CONFIRMED"].includes(existing.status)) {
-        return jsonError("Status Pending hanya dapat ditetapkan sebelum motor check-in.", 409);
+        return jsonError("Status Pending hanya dapat ditetapkan sebelum pengerjaan dimulai.", 409);
       }
       const booking = await prisma.$transaction(async (tx) => {
-        const current = await tx.booking.findUnique({ where: { id }, include: { workOrder: true } });
+        const current = await tx.booking.findUnique({ where: { id } });
         if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-        if (!["PENDING", "CONFIRMED"].includes(current.status) || current.workOrder) {
+        if (!["PENDING", "CONFIRMED"].includes(current.status)) {
           throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
         }
         if (current.status === "CONFIRMED") {
           // Pending tidak memakai bay → slot otomatis dilepas.
-          await tx.booking.update({
-            where: { id },
-            data: { status: "PENDING", statusReason: reason || null, confirmedAt: null },
-          });
+          await tx.booking.update({ where: { id }, data: { status: "PENDING", statusReason: reason || null, confirmedAt: null } });
         } else {
-          // Tetap PENDING: perbarui alasan bila dikirim.
           await tx.booking.update({ where: { id }, data: { statusReason: reason || null } });
         }
         return getBookingDetail(tx, id);
@@ -137,13 +101,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     // ---------- Konfirmasi booking PENDING (kapasitas bay & slot) ----------
-    if (targetStatus === "CONFIRMED" && existing.status === "PENDING") {
+    if (targetStatus === "CONFIRMED") {
+      if (existing.status !== "PENDING") return jsonError("Hanya booking berstatus Menunggu konfirmasi yang dapat dikonfirmasi.", 409);
       const booking = await prisma.$transaction(async (tx) => {
         const current = await tx.booking.findUnique({ where: { id } });
         if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-        if (current.status !== "PENDING") {
-          throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
-        }
+        if (current.status !== "PENDING") throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
         const availability = await getDealerAvailability(tx, current.dealerId, current.date);
         if (!availability || availability.remainingBays <= 0) {
           throw new ApiError(
@@ -164,84 +127,36 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ booking, transitioned: true });
     }
 
-    // ---------- Transisi work order reguler ----------
-    if (!ADMIN_NEXT_STATUSES[existing.status]?.includes(targetStatus)) {
-      return jsonError(
-        `Perubahan status dari "${STATUS_LABELS[existing.status]}" ke "${STATUS_LABELS[targetStatus] ?? targetStatus}" tidak diizinkan. Ikuti alur yang berlaku.`,
-        409,
-        { currentStatus: existing.status, allowedNext: ADMIN_NEXT_STATUSES[existing.status] },
-      );
+    // ---------- Mulai dikerjakan: CONFIRMED → IN_PROGRESS ----------
+    if (targetStatus === "IN_PROGRESS") {
+      if (existing.status !== "CONFIRMED") {
+        return jsonError("Status Sedang dikerjakan hanya dapat ditetapkan dari booking Terkonfirmasi.", 409);
+      }
+      const booking = await prisma.booking.update({
+        where: { id },
+        data: { status: "IN_PROGRESS", startedAt: new Date() },
+        include: { motorcycle: true, dealer: true, service: true },
+      });
+      return NextResponse.json({ booking, transitioned: true });
     }
 
-    const booking = await prisma.$transaction(async (tx) => {
-      const current = await tx.booking.findUnique({
+    // ---------- Selesai: IN_PROGRESS → COMPLETED ----------
+    if (targetStatus === "COMPLETED") {
+      if (existing.status !== "IN_PROGRESS") {
+        return jsonError("Status Selesai hanya dapat ditetapkan dari booking Sedang dikerjakan.", 409);
+      }
+      const booking = await prisma.booking.update({
         where: { id },
-        include: { workOrder: { include: { estimateItems: true } } },
+        data: { status: "COMPLETED", completedAt: new Date() },
+        include: { motorcycle: true, dealer: true, service: true },
       });
-      if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-      if (!ADMIN_NEXT_STATUSES[current.status]?.includes(targetStatus)) {
-        throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
-      }
-      if (targetStatus === "CONFIRMED") {
-        throw new ApiError("Gunakan aksi konfirmasi untuk booking berstatus Pending.", 409);
-      }
+      return NextResponse.json({ booking, transitioned: true });
+    }
 
-      if (targetStatus === "WAITING_APPROVAL") {
-        const items = current.workOrder?.estimateItems.filter((item) => item.qty > 0) ?? [];
-        if (items.length === 0) {
-          throw new ApiError("Tambahkan minimal satu item estimasi tambahan sebelum mengirim ke rider.", 409);
-        }
-      }
-
-      if (targetStatus === "CHECKED_IN") {
-        if (current.workOrder) throw new ApiError("Work order untuk booking ini sudah ada.", 409);
-        await tx.workOrder.create({
-          data: {
-            bookingId: current.id,
-            dealerId: current.dealerId,
-            status: "CHECKED_IN",
-            estimatedTotal: current.estimatedTotal,
-            technicianNote: techNote || null,
-            checkedInAt: new Date(),
-            events: {
-              create: {
-                status: "CHECKED_IN",
-                note: note || "Motor check-in di bengkel, kunci diserahkan ke service advisor.",
-                actor: "Service Advisor",
-              },
-            },
-          },
-        });
-      } else {
-        const workOrder = current.workOrder;
-        if (!workOrder) throw new ApiError("Work order belum dibuat. Lakukan check-in terlebih dahulu.", 409);
-
-        const data: { status: string; technicianNote?: string | null; completedAt?: Date } = {
-          status: targetStatus,
-        };
-        if (techNote !== undefined) data.technicianNote = techNote || null;
-        if (targetStatus === "COMPLETED") data.completedAt = new Date();
-
-        await tx.workOrder.update({
-          where: { id: workOrder.id },
-          data: {
-            ...data,
-            events: {
-              create: {
-                status: targetStatus,
-                note: note || STATUS_LABELS[targetStatus],
-                actor: "Service Advisor",
-              },
-            },
-          },
-        });
-      }
-
-      await tx.booking.update({ where: { id }, data: { status: targetStatus } });
-      return getBookingDetail(tx, id);
-    });
-
-    return NextResponse.json({ booking, transitioned: true });
+    return jsonError(
+      `Perubahan status dari "${STATUS_LABELS[existing.status]}" ke "${STATUS_LABELS[targetStatus]}" tidak diizinkan.`,
+      409,
+    );
   } catch (error) {
     if (error instanceof ApiError) return jsonError(error.message, error.status, error.extra);
     console.error("PATCH /api/bookings/[id] gagal:", error);

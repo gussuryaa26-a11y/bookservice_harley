@@ -81,6 +81,8 @@ export interface BookingApiItem {
   mileageAtService: number | null;
   estimatedTotal: number;
   confirmedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
   cancelledAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -110,31 +112,6 @@ export interface BookingApiItem {
     price: number;
     durationMinutes: number;
   };
-  workOrder: {
-    id: string;
-    status: string;
-    technicianNote: string | null;
-    estimatedTotal: number;
-    additionalEstimateStatus: string;
-    additionalEstimateNote: string | null;
-    checkedInAt: string;
-    completedAt: string | null;
-    estimateItems: Array<{
-      id: string;
-      kind: string;
-      description: string;
-      qty: number;
-      unitPrice: number;
-      createdAt: string;
-    }>;
-    events: Array<{
-      id: string;
-      status: string;
-      note: string | null;
-      actor: string;
-      createdAt: string;
-    }>;
-  } | null;
 }
 
 export interface AdminKpis {
@@ -147,12 +124,9 @@ export interface AdminKpis {
   pendingConfirmation: number;
   pendingToday: number;
   confirmedToday: number;
-  waitingApproval: number;
-  pendingApprovalValue: number;
-  readyForPickup: number;
   inProgress: number;
-  cancelled: number;
   completed: number;
+  cancelled: number;
 }
 
 export interface AdminDashboardData {

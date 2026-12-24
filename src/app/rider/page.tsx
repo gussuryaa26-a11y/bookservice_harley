@@ -19,18 +19,13 @@ import {
 import { RoleGate } from "@/components/role-gate";
 import { BookingCard } from "@/components/booking-card";
 import { useSession } from "@/components/providers";
-import { formatDateShort, formatNumber, isBookingActive } from "@/lib/constants";
+import { formatDateShort, formatNumber, isRiderBookingActive } from "@/lib/constants";
 import type { BookingApiItem, MotorcycleSummary } from "@/lib/types";
 
 const ACTIVE_PRIORITY: Record<string, number> = {
-  WAITING_APPROVAL: 0,
-  PENDING: 1,
-  READY_FOR_PICKUP: 2,
-  IN_PROGRESS: 3,
-  CONFIRMED: 4,
-  CHECKED_IN: 5,
-  DIAGNOSING: 6,
-  QC: 7,
+  PENDING: 0,
+  IN_PROGRESS: 1,
+  CONFIRMED: 2,
 };
 
 function RiderSkeleton() {
@@ -88,7 +83,7 @@ function RiderHome() {
   const activeBookings = useMemo(
     () =>
       bookings
-        .filter((b) => isBookingActive(b.status))
+        .filter((b) => isRiderBookingActive(b.status, b.date))
         .sort((a, b) => {
           const pa = ACTIVE_PRIORITY[a.status] ?? 9;
           const pb = ACTIVE_PRIORITY[b.status] ?? 9;
@@ -98,7 +93,7 @@ function RiderHome() {
     [bookings],
   );
   const pendingCount = bookings.filter((b) => b.status === "PENDING").length;
-  const waitingApproval = bookings.filter((b) => b.status === "WAITING_APPROVAL").length;
+  const inProgressCount = bookings.filter((b) => b.status === "IN_PROGRESS").length;
   const lastName = riderName.split(" ")[0] || "Rider";
   const isNewUser = motorcycles.length === 0 && bookings.length === 0;
 
@@ -156,9 +151,9 @@ function RiderHome() {
             <dl className="grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { label: "Motor di garasi", value: motorcycles.length, sub: "unit terdaftar", icon: Bike, href: "/garasi" },
-                { label: "Booking aktif", value: activeBookings.length, sub: "sedang berjalan", icon: CalendarCheck, href: "/rider/booking" },
+                { label: "Booking aktif", value: activeBookings.length, sub: "akan datang / berjalan", icon: CalendarCheck, href: "/rider/booking" },
                 { label: "Menunggu konfirmasi", value: pendingCount, sub: "keputusan dealer", icon: Clock, href: "/rider/booking" },
-                { label: "Butuh persetujuan", value: waitingApproval, sub: "estimasi tambahan", icon: Wrench, href: "/rider/booking" },
+                { label: "Sedang dikerjakan", value: inProgressCount, sub: "motor di dealer", icon: Wrench, href: "/rider/booking" },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -258,7 +253,7 @@ function RiderHome() {
                       {[
                         { icon: ScanLine, title: "Kirim booking", text: "Pilih motor, dealer, layanan, dan slot. Status awal Pending." },
                         { icon: Clock, title: "Keputusan dealer", text: "Admin memilih konfirmasi, tetap pending, atau batalkan sesuai ketersediaan suku cadang." },
-                        { icon: Wrench, title: "Datang & pantau", text: "Setelah terkonfirmasi, ikuti progres pengerjaan dan setujui biaya tambahan bila ada." },
+                        { icon: Wrench, title: "Datang & selesai", text: "Saat motor mulai dikerjakan status berubah menjadi Sedang dikerjakan, lalu Selesai setelah pengerjaan tuntas." },
                       ].map((item) => {
                         const Icon = item.icon;
                         return (

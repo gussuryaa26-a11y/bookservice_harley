@@ -19,17 +19,9 @@ import {
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
-import { pendingEstimateTotal } from "@/components/admin-queue";
 import { useSession, useToast } from "@/components/providers";
-import { formatDateLong, formatDateShort, formatRupiah, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
+import { formatDateLong, formatDateShort, formatNumber, formatRupiah, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
 import type { AdminDashboardData } from "@/lib/types";
-
-const PRIORITY: Record<string, number> = {
-  PENDING: 0,
-  WAITING_APPROVAL: 1,
-  READY_FOR_PICKUP: 2,
-};
-const ACTION_STATUSES = Object.keys(PRIORITY);
 
 function DashboardSkeleton() {
   return (
@@ -37,13 +29,11 @@ function DashboardSkeleton() {
       <div className="skeleton h-4 w-32" />
       <div className="skeleton mt-[var(--space-s)] h-10 w-[52%] max-w-[520px]" />
       <div className="mt-[var(--space-l)] grid gap-[var(--space-m)] sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((n) => (
-          <div key={n} className="skeleton h-[156px] w-full" />
-        ))}
+        {[0, 1, 2, 3].map((n) => <div key={n} className="skeleton h-[156px] w-full" />)}
       </div>
       <div className="mt-[var(--space-l)] grid gap-[var(--space-m)] lg:grid-cols-12">
-        <div className="skeleton h-[380px] w-full lg:col-span-8" />
-        <div className="skeleton h-[380px] w-full lg:col-span-4" />
+        <div className="skeleton h-[360px] w-full lg:col-span-8" />
+        <div className="skeleton h-[360px] w-full lg:col-span-4" />
       </div>
     </div>
   );
@@ -59,10 +49,7 @@ function AdminOverview() {
   const [authError, setAuthError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const headers = useMemo(
-    () => ({ "x-admin-pin": SHOP_INFO.adminPinDemo, "x-dealer-id": dealerId ?? "" }),
-    [dealerId],
-  );
+  const headers = useMemo(() => ({ "x-admin-pin": SHOP_INFO.adminPinDemo, "x-dealer-id": dealerId ?? "" }), [dealerId]);
 
   const load = useCallback(
     async (silent = false) => {
@@ -96,12 +83,13 @@ function AdminOverview() {
 
   const priorityBookings = useMemo(() => {
     if (!data) return [];
+    const today = data.today;
     return data.bookings
-      .filter((b) => ACTION_STATUSES.includes(b.status))
+      .filter((b) => b.status === "PENDING" || b.status === "IN_PROGRESS" || (b.status === "CONFIRMED" && b.date <= today))
       .sort((a, b) => {
-        const pa = PRIORITY[a.status] ?? 9;
-        const pb = PRIORITY[b.status] ?? 9;
-        if (pa !== pb) return pa - pb;
+        const order: Record<string, number> = { PENDING: 0, CONFIRMED: 1, IN_PROGRESS: 2 };
+        const diff = (order[a.status] ?? 9) - (order[b.status] ?? 9);
+        if (diff !== 0) return diff;
         return `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`);
       });
   }, [data]);
@@ -115,9 +103,7 @@ function AdminOverview() {
           <ShieldCheck size={30} className="mx-auto text-accent-text" aria-hidden="true" />
           <h1 className="display-md mt-[var(--space-m)]">Sesi admin perlu diperbarui</h1>
           <p className="lead mt-[var(--space-s)]">PIN admin atau sesi dealer tidak lagi valid. Silakan masuk ulang sebagai Admin Dealer.</p>
-          <Link href="/masuk?peran=admin" className="btn btn-primary mt-[var(--space-m)]">
-            Masuk ulang sebagai admin
-          </Link>
+          <Link href="/masuk?peran=admin" className="btn btn-primary mt-[var(--space-m)]">Masuk ulang sebagai admin</Link>
         </div>
       </div>
     );
@@ -135,19 +121,15 @@ function AdminOverview() {
             </div>
           </div>
           <div className="mt-[var(--space-m)] flex flex-wrap gap-[var(--space-xs)]">
-            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="btn btn-primary">
-              <RefreshCw size={16} aria-hidden="true" /> Coba lagi
-            </button>
-            <Link href="/masuk?peran=admin" className="btn btn-secondary">
-              Ganti dealer / masuk ulang
-            </Link>
+            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="btn btn-primary"><RefreshCw size={16} aria-hidden="true" /> Coba lagi</button>
+            <Link href="/masuk?peran=admin" className="btn btn-secondary">Ganti dealer / masuk ulang</Link>
           </div>
         </div>
       </div>
     );
   }
 
-  const { kpis, dealer, bookings } = data;
+  const { kpis, dealer, bookings, today } = data;
   const bayPct = kpis.totalBays > 0 ? Math.round((kpis.usedBaysToday / kpis.totalBays) * 100) : 0;
   const statusCounts = STATUS_ORDER.map((status) => ({ status, count: bookings.filter((b) => b.status === status).length }));
   const maxCount = Math.max(1, ...statusCounts.map((s) => s.count));
@@ -164,21 +146,15 @@ function AdminOverview() {
               </div>
               <h1 className="display-xl mt-[var(--space-s)]">{dealer.name}</h1>
               <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1 text-[length:var(--step--1)] text-ink-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays size={16} className="text-ink-3" aria-hidden="true" /> {formatDateLong(data.today)}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Wrench size={16} className="text-ink-3" aria-hidden="true" /> {dealer.hoursSummary}
-                </span>
+                <span className="inline-flex items-center gap-1.5"><CalendarDays size={16} className="text-ink-3" aria-hidden="true" /> {formatDateLong(today)}</span>
+                <span className="inline-flex items-center gap-1.5"><Wrench size={16} className="text-ink-3" aria-hidden="true" /> {dealer.hoursSummary}</span>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
               <button type="button" onClick={() => void load(true)} className="btn btn-secondary btn-sm" disabled={refreshing} aria-busy={refreshing}>
                 <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" /> {refreshing ? "Memperbarui…" : "Muat ulang data"}
               </button>
-              <Link href="/admin/antrean" className="btn btn-primary btn-sm">
-                <ClipboardList size={15} aria-hidden="true" /> Buka antrean
-              </Link>
+              <Link href="/admin/antrean" className="btn btn-primary btn-sm"><ClipboardList size={15} aria-hidden="true" /> Buka antrean</Link>
             </div>
           </div>
         </div>
@@ -186,9 +162,7 @@ function AdminOverview() {
 
       <div className="container-hd py-[var(--space-l)]">
         <section aria-labelledby="kpi-heading">
-          <h2 id="kpi-heading" className="sr-only">
-            Ringkasan KPI dealer
-          </h2>
+          <h2 id="kpi-heading" className="sr-only">Ringkasan KPI dealer</h2>
           <dl className="grid gap-[var(--space-m)] sm:grid-cols-2 xl:grid-cols-4">
             <div className="card relative overflow-hidden p-[var(--space-m)]">
               <div className="absolute inset-x-0 top-0 h-[3px] bg-accent" aria-hidden="true" />
@@ -198,8 +172,7 @@ function AdminOverview() {
               </div>
               <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.totalBookings}</dd>
               <dd className="mt-[var(--space-s)] text-[length:var(--step--1)] text-ink-2">
-                <strong className="font-semibold text-ink">{kpis.monthBookings}</strong> bulan ini ·{" "}
-                <strong className="font-semibold text-ink">{kpis.todayBookings}</strong> jadwal hari ini
+                <strong className="font-semibold text-ink">{kpis.monthBookings}</strong> bulan ini · <strong className="font-semibold text-ink">{kpis.todayBookings}</strong> jadwal hari ini
               </dd>
             </div>
 
@@ -218,7 +191,7 @@ function AdminOverview() {
                   <div className="progress-fill" style={{ width: `${bayPct}%` }} />
                 </div>
                 <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                  <strong className="font-semibold text-ink">{kpis.remainingBaysToday}</strong> bay masih kosong · {kpis.inProgress} unit dikerjakan
+                  <strong className="font-semibold text-ink">{kpis.remainingBaysToday}</strong> bay masih kosong · {kpis.confirmedToday} terkonfirmasi menunggu kedatangan
                 </p>
               </dd>
             </div>
@@ -238,12 +211,12 @@ function AdminOverview() {
             <div className="card relative overflow-hidden p-[var(--space-m)]">
               <div className="absolute inset-x-0 top-0 h-[3px] bg-accent" aria-hidden="true" />
               <div className="flex items-start justify-between gap-[var(--space-s)]">
-                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Menunggu persetujuan rider</dt>
-                <Clock size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
+                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Sedang dikerjakan</dt>
+                <Wrench size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
               </div>
-              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.waitingApproval}</dd>
+              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.inProgress}</dd>
               <dd className="mt-[var(--space-s)] text-[length:var(--step--1)] text-ink-2">
-                Nilai tertahan <strong className="font-semibold text-ink">{formatRupiah(kpis.pendingApprovalValue)}</strong> · {kpis.readyForPickup} unit siap diambil
+                <strong className="font-semibold text-ink">{kpis.completed}</strong> selesai · <strong className="font-semibold text-ink">{kpis.cancelled}</strong> dibatalkan
               </dd>
             </div>
           </dl>
@@ -254,16 +227,10 @@ function AdminOverview() {
             <div className="flex flex-wrap items-end justify-between gap-[var(--space-s)]">
               <div>
                 <p className="eyebrow">Antrean prioritas</p>
-                <h2 id="prioritas-heading" className="display-lg mt-[var(--space-2xs)]">
-                  Perlu tindakan
-                </h2>
-                <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                  {priorityBookings.length} booking menunggu konfirmasi dealer, persetujuan rider, atau penyelesaian.
-                </p>
+                <h2 id="prioritas-heading" className="display-lg mt-[var(--space-2xs)]">Perlu tindakan</h2>
+                <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">{priorityBookings.length} booking menunggu konfirmasi, mulai dikerjakan, atau ditandai selesai.</p>
               </div>
-              <Link href="/admin/antrean" className="link-arrow">
-                Semua antrean <ArrowRight size={16} aria-hidden="true" />
-              </Link>
+              <Link href="/admin/antrean" className="link-arrow">Semua antrean <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
 
             {priorityBookings.length === 0 ? (
@@ -272,71 +239,56 @@ function AdminOverview() {
                   <ClipboardList size={24} className="mt-0.5 shrink-0 text-[color:var(--success)]" aria-hidden="true" />
                   <div>
                     <h3 className="font-display text-[length:var(--step-2)] font-bold uppercase">Antrean terkendali</h3>
-                    <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">
-                      Tidak ada booking yang menunggu konfirmasi, persetujuan rider, atau penyelesaian saat ini.
-                    </p>
+                    <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">Tidak ada booking yang menunggu konfirmasi atau tindakan saat ini.</p>
                   </div>
                 </div>
-                <Link href="/admin/antrean" className="btn btn-secondary btn-sm shrink-0">
-                  Lihat semua booking
-                </Link>
+                <Link href="/admin/antrean" className="btn btn-secondary btn-sm shrink-0">Lihat semua booking</Link>
               </div>
             ) : (
               <ul className="card mt-[var(--space-m)] overflow-hidden">
-                {priorityBookings.slice(0, 7).map((booking, index) => {
-                  const extra = pendingEstimateTotal(booking);
-                  return (
-                    <li key={booking.id} className={index > 0 ? "border-t border-line" : ""}>
-                      <div className="flex flex-col gap-[var(--space-s)] p-[var(--space-m)] transition-colors hover:bg-base sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex min-w-0 items-start gap-[var(--space-s)]">
-                          <span className="mt-0.5 inline-flex w-[74px] shrink-0 flex-col">
-                            <span className="font-mono text-[length:var(--step--1)] font-semibold text-ink">{booking.code}</span>
-                            <span className="mt-0.5 text-[length:var(--step--2)] text-ink-3">{booking.timeSlot} WIB</span>
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
-                              <p className="font-semibold leading-snug text-ink">
-                                {booking.riderName} <span className="font-normal text-ink-3">·</span> {booking.motorcycle.model}
-                              </p>
-                              <StatusBadge status={booking.status} />
-                            </div>
-                            <p className="mt-1 text-[length:var(--step--1)] text-ink-2">
-                              {booking.service.name} · {formatDateShort(booking.date)}
-                              {extra > 0 ? ` · tambahan ${formatRupiah(extra)}` : ""}
-                            </p>
-                            {(booking.status === "PENDING" || booking.status === "CANCELLED") && booking.statusReason && (
-                              <p className="mt-1 line-clamp-2 text-[length:var(--step--2)] leading-snug text-ink-3">{booking.statusReason}</p>
-                            )}
+                {priorityBookings.slice(0, 8).map((booking, index) => (
+                  <li key={booking.id} className={index > 0 ? "border-t border-line" : ""}>
+                    <div className="flex flex-col gap-[var(--space-s)] p-[var(--space-m)] transition-colors hover:bg-base sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-[var(--space-s)]">
+                        <span className="mt-0.5 inline-flex w-[74px] shrink-0 flex-col">
+                          <span className="font-mono text-[length:var(--step--1)] font-semibold text-ink">{booking.code}</span>
+                          <span className="mt-0.5 text-[length:var(--step--2)] text-ink-3">{booking.timeSlot} WIB</span>
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+                            <p className="font-semibold leading-snug text-ink">{booking.riderName} <span className="font-normal text-ink-3">·</span> {booking.motorcycle.model}</p>
+                            <StatusBadge status={booking.status} />
                           </div>
+                          <p className="mt-1 text-[length:var(--step--1)] text-ink-2">{booking.service.name} · {formatDateShort(booking.date)} · {formatRupiah(booking.estimatedTotal)}</p>
+                          {booking.status === "PENDING" && booking.statusReason && <p className="mt-1 line-clamp-2 text-[length:var(--step--2)] leading-snug text-ink-3">{booking.statusReason}</p>}
+                          {booking.status === "CONFIRMED" && (
+                            <p className="mt-1 text-[length:var(--step--2)] leading-snug text-ink-3">
+                              {booking.date < today ? `Dijadwalkan ${formatDateShort(booking.date)} — konfirmasi kedatangan lalu mulai kerjakan.` : "Rider dijadwalkan datang pada jadwal ini."}
+                            </p>
+                          )}
                         </div>
-                        <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-sm shrink-0 self-start sm:self-auto">
-                          {booking.status === "PENDING" ? "Tindak lanjuti" : booking.status === "READY_FOR_PICKUP" ? "Selesaikan" : "Kelola"}{" "}
-                          <ChevronRight size={14} aria-hidden="true" />
-                        </Link>
                       </div>
-                    </li>
-                  );
-                })}
+                      <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-sm shrink-0 self-start sm:self-auto">
+                        {booking.status === "PENDING" ? "Tindak lanjuti" : booking.status === "CONFIRMED" ? "Mulai kerjakan" : "Selesaikan"} <ChevronRight size={14} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </li>
+                ))}
               </ul>
             )}
           </section>
 
           <aside className="flex flex-col gap-[var(--space-m)] lg:col-span-4">
             <section className="card p-[var(--space-m)]" aria-labelledby="distribusi-heading">
-              <h2 id="distribusi-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
-                Distribusi status
-              </h2>
+              <h2 id="distribusi-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Distribusi status</h2>
               <p className="mt-1 text-[length:var(--step--1)] text-ink-3">Seluruh {bookings.length} booking di dealer ini.</p>
-              <ul className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)]">
+              <ul className="mt-[var(--space-m)] flex flex-col gap-[var(--space-s)]">
                 {statusCounts.map(({ status, count }) => (
                   <li key={status} className="grid grid-cols-[1fr_auto] items-center gap-x-[var(--space-s)] gap-y-1">
                     <span className="text-[length:var(--step--1)] text-ink-2">{STATUS_LABELS[status]}</span>
                     <span className="font-mono text-[length:var(--step--1)] font-semibold text-ink">{count}</span>
                     <div className="col-span-2 h-[5px] w-full bg-surface-2" aria-hidden="true">
-                      <div
-                        className={`h-full ${count === 0 ? "" : status === "CANCELLED" ? "bg-[color:var(--danger)]" : status === "PENDING" ? "bg-accent" : status === "COMPLETED" ? "bg-line-strong" : "bg-accent"}`}
-                        style={{ width: `${(count / maxCount) * 100}%` }}
-                      />
+                      <div className={`h-full ${count === 0 ? "" : status === "CANCELLED" ? "bg-[color:var(--danger)]" : status === "COMPLETED" ? "bg-[color:var(--success)]" : "bg-accent"}`} style={{ width: `${(count / maxCount) * 100}%` }} />
                     </div>
                   </li>
                 ))}
@@ -344,23 +296,19 @@ function AdminOverview() {
             </section>
 
             <section className="card p-[var(--space-m)]" aria-labelledby="akses-heading">
-              <h2 id="akses-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
-                Akses cepat
-              </h2>
+              <h2 id="akses-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Akses cepat</h2>
               <ul className="mt-[var(--space-s)] flex flex-col">
                 {[
                   { href: "/admin/antrean", icon: ClipboardList, title: "Antrean booking", text: `${bookings.length} booking tercatat` },
                   { href: "/admin/antrean?status=PENDING", icon: Clock, title: "Menunggu konfirmasi", text: `${kpis.pendingConfirmation} booking perlu keputusan dealer` },
-                  { href: "/admin/antrean?status=WAITING_APPROVAL", icon: Wrench, title: "Menunggu persetujuan", text: `${kpis.waitingApproval} booking menunggu rider` },
+                  { href: "/admin/antrean?status=IN_PROGRESS", icon: Wrench, title: "Sedang dikerjakan", text: `${kpis.inProgress} booking sedang dikerjakan` },
                   { href: `/dealer?dealer=${dealer.id}`, icon: MapPin, title: "Peta dealer", text: "Lihat profil & sisa bay" },
                 ].map((item, index) => {
                   const Icon = item.icon;
                   return (
                     <li key={item.href} className={index > 0 ? "border-t border-line" : ""}>
                       <Link href={item.href} className="flex min-h-[56px] items-center gap-[var(--space-s)] py-[var(--space-xs)] transition-colors hover:text-accent-text">
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-base text-accent-text" aria-hidden="true">
-                          <Icon size={17} />
-                        </span>
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-base text-accent-text" aria-hidden="true"><Icon size={17} /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[length:var(--step--1)] font-semibold text-ink">{item.title}</span>
                           <span className="block text-[length:var(--step--2)] text-ink-3">{item.text}</span>
@@ -374,35 +322,11 @@ function AdminOverview() {
             </section>
 
             <section className="card p-[var(--space-m)]" aria-labelledby="info-dealer-heading">
-              <h2 id="info-dealer-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">
-                Informasi dealer
-              </h2>
+              <h2 id="info-dealer-heading" className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Informasi dealer</h2>
               <dl className="mt-[var(--space-s)] flex flex-col gap-[var(--space-xs)] text-[length:var(--step--1)]">
-                <div className="flex items-start gap-[var(--space-2xs)]">
-                  <MapPin size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
-                  <div>
-                    <dt className="sr-only">Alamat</dt>
-                    <dd className="text-ink-2">{dealer.address}</dd>
-                  </div>
-                </div>
-                <div className="flex items-start gap-[var(--space-2xs)]">
-                  <Phone size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
-                  <div>
-                    <dt className="sr-only">Telepon</dt>
-                    <dd>
-                      <a href={`tel:${dealer.phone.replace(/[^\d+]/g, "")}`} className="font-semibold text-ink underline decoration-line underline-offset-4 hover:text-accent-text">
-                        {dealer.phone}
-                      </a>
-                    </dd>
-                  </div>
-                </div>
-                <div className="flex items-start gap-[var(--space-2xs)]">
-                  <Wrench size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
-                  <div>
-                    <dt className="sr-only">Jam operasional</dt>
-                    <dd className="text-ink-2">{dealer.hoursSummary}</dd>
-                  </div>
-                </div>
+                <div className="flex items-start gap-[var(--space-2xs)]"><MapPin size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="sr-only">Alamat</dt><dd className="text-ink-2">{dealer.address}</dd></div></div>
+                <div className="flex items-start gap-[var(--space-2xs)]"><Phone size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="sr-only">Telepon</dt><dd><a href={`tel:${dealer.phone.replace(/[^\d+]/g, "")}`} className="font-semibold text-ink underline decoration-line underline-offset-4 hover:text-accent-text">{dealer.phone}</a></dd></div></div>
+                <div className="flex items-start gap-[var(--space-2xs)]"><Wrench size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="sr-only">Jam operasional</dt><dd className="text-ink-2">{dealer.hoursSummary}</dd></div></div>
               </dl>
             </section>
           </aside>
@@ -411,7 +335,8 @@ function AdminOverview() {
         <p className="mt-[var(--space-xl)] flex items-start gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
           <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           Portal admin prototipe: akses per dealer menggunakan PIN demo {SHOP_INFO.adminPinDemo}. Booking baru berstatus Pending sampai
-          admin memilih konfirmasi, tetap pending, atau batalkan.
+          admin memilih konfirmasi, tetap pending, atau batalkan. Status Sedang dikerjakan dan Selesai diperbarui saat rider tiba dan
+          saat pengerjaan berakhir.
         </p>
       </div>
     </div>

@@ -15,8 +15,8 @@ export interface DealerDateAvailability {
 
 /**
  * Sisa Bay = totalBays - jumlah booking aktif pada tanggal terpilih.
- * Status aktif = CONFIRMED, CHECKED_IN, DIAGNOSING, WAITING_APPROVAL, IN_PROGRESS, QC.
- * PENDING, CANCELLED, READY_FOR_PICKUP, dan COMPLETED tidak dihitung memakai bay.
+ * Status aktif pemakai bay = CONFIRMED dan IN_PROGRESS.
+ * PENDING, CANCELLED, dan COMPLETED tidak dihitung memakai bay.
  */
 export async function getDealerAvailability(
   db: Db,

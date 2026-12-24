@@ -52,7 +52,7 @@ const ADMIN_NAV: NavGroup[] = [
     label: "Operasional",
     items: [
       { href: "/admin", label: "Ringkasan Dealer", icon: LayoutDashboard, exact: true },
-      { href: "/admin/antrean", label: "Antrean Work Order", icon: ClipboardList, prefixes: ["/admin/antrean", "/admin/order"] },
+      { href: "/admin/antrean", label: "Antrean Booking", icon: ClipboardList, prefixes: ["/admin/antrean", "/admin/order"] },
       { href: "/dealer", label: "Peta Dealer", icon: MapPin, prefixes: ["/dealer"] },
     ],
   },
@@ -69,7 +69,7 @@ function isItemActive(pathname: string, item: NavItem): boolean {
 }
 
 function getPageMeta(pathname: string, nav: NavGroup[]): { title: string; section: string } {
-  if (pathname.startsWith("/admin/order/")) return { title: "Detail Work Order", section: "Antrean Work Order" };
+  if (pathname.startsWith("/admin/order/")) return { title: "Detail Booking", section: "Antrean Booking" };
   if (pathname.startsWith("/garasi/")) return { title: "Kartu Motor", section: "Garasi VIN" };
   if (/^\/rider\/booking\/[^/]+$/.test(pathname)) return { title: "Detail Booking", section: "Booking Saya" };
   for (const group of nav) {

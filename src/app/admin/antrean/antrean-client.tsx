@@ -106,15 +106,15 @@ function QueueContent() {
   }
 
   const { bookings, kpis, dealer } = data;
-  const needAction = bookings.filter((b) => ["PENDING", "WAITING_APPROVAL", "READY_FOR_PICKUP"].includes(b.status)).length;
-  const inProgress = bookings.filter((b) => ["CONFIRMED", "CHECKED_IN", "DIAGNOSING", "IN_PROGRESS", "QC"].includes(b.status)).length;
+  const needAction = bookings.filter((b) => b.status === "PENDING" || b.status === "IN_PROGRESS" || (b.status === "CONFIRMED" && b.date <= data.today)).length;
+  const inProgress = bookings.filter((b) => b.status === "IN_PROGRESS").length;
   const completed = bookings.filter((b) => b.status === "COMPLETED").length;
   const cancelled = bookings.filter((b) => b.status === "CANCELLED").length;
 
   const stats = [
     { label: "Total booking", value: bookings.length, hint: `${kpis.todayBookings} jadwal hari ini` },
-    { label: "Perlu tindakan", value: needAction, hint: "Konfirmasi dealer, persetujuan rider, atau serah terima", highlight: needAction > 0 },
-    { label: "Sedang diproses", value: inProgress, hint: `${kpis.usedBaysToday}/${kpis.totalBays} bay terpakai hari ini` },
+    { label: "Perlu tindakan", value: needAction, hint: "Konfirmasi, mulai kerjakan, atau selesaikan", highlight: needAction > 0 },
+    { label: "Sedang dikerjakan", value: inProgress, hint: `${kpis.usedBaysToday}/${kpis.totalBays} bay terpakai hari ini` },
     { label: "Selesai", value: completed, hint: `${cancelled} booking dibatalkan` },
   ];
 
@@ -131,7 +131,7 @@ function QueueContent() {
                 <p className="eyebrow">Dashboard operasional</p>
                 <span className="tag border-accent text-accent-text">{dealer.shortName}</span>
               </div>
-              <h1 className="display-xl mt-[var(--space-s)]">Antrean work order</h1>
+              <h1 className="display-xl mt-[var(--space-s)]">Antrean booking</h1>
               <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1 text-[length:var(--step--1)] text-ink-2">
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays size={16} className="text-ink-3" aria-hidden="true" /> {formatDateLong(data.today)}

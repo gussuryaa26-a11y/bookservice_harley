@@ -7,7 +7,7 @@ import { AlertCircle, CalendarCheck, CheckCircle2, Clock, RefreshCw } from "luci
 import { RoleGate } from "@/components/role-gate";
 import { BookingCard } from "@/components/booking-card";
 import { useSession } from "@/components/providers";
-import { isBookingActive } from "@/lib/constants";
+import { isRiderBookingActive } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 function BookingsContent() {
@@ -41,11 +41,11 @@ function BookingsContent() {
   }, [load]);
 
   const active = useMemo(
-    () => bookings.filter((b) => isBookingActive(b.status)).sort((a, b) => `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`)),
+    () => bookings.filter((b) => isRiderBookingActive(b.status, b.date)).sort((a, b) => `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`)),
     [bookings],
   );
   const finished = useMemo(
-    () => bookings.filter((b) => !isBookingActive(b.status)).sort((a, b) => b.date.localeCompare(a.date)),
+    () => bookings.filter((b) => !isRiderBookingActive(b.status, b.date)).sort((a, b) => b.date.localeCompare(a.date)),
     [bookings],
   );
   const shown = tab === "selesai" ? finished : active;
@@ -64,7 +64,7 @@ function BookingsContent() {
               Booking <span className="text-accent-text">Saya.</span>
             </h1>
             <p className="lead mt-[var(--space-s)] max-w-[58ch]">
-              Pantau keputusan dealer atas booking Anda, lacak progres pengerjaan, dan setujui estimasi biaya tambahan.
+              Lihat keputusan dealer atas booking Anda dan status pengerjaan umum: Terkonfirmasi, Sedang dikerjakan, Selesai, atau Dibatalkan.
             </p>
           </div>
           <Link href="/booking" className="btn btn-primary shrink-0 self-start md:self-auto">
@@ -79,7 +79,7 @@ function BookingsContent() {
             {(
               [
                 { key: "aktif", label: "Aktif", count: active.length, icon: Clock },
-                { key: "selesai", label: "Selesai & dibatalkan", count: finished.length, icon: CheckCircle2 },
+                { key: "selesai", label: "Riwayat", count: finished.length, icon: CheckCircle2 },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -160,20 +160,20 @@ function BookingsContent() {
                   <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-[color:var(--success)]" aria-hidden="true"><CheckCircle2 size={24} /></span>
                   <h2 className="display-md mt-[var(--space-m)]">Tidak ada booking aktif.</h2>
                   <p className="lead mt-[var(--space-s)] max-w-[52ch]">
-                    Semua booking Anda sudah selesai atau dibatalkan. Booking yang sudah selesai tetap bisa dilihat di tab Selesai
-                    &amp; Dibatalkan.
+                    Semua booking Anda sudah selesai, dibatalkan, atau tanggalnya sudah lewat. Semuanya tetap bisa dilihat di tab
+                    Riwayat.
                   </p>
                   <div className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] sm:flex-row">
                     <Link href="/booking" className="btn btn-primary"><CalendarCheck size={17} aria-hidden="true" /> Buat booking baru</Link>
-                    <button type="button" onClick={() => setTab("selesai")} className="btn btn-secondary">Lihat selesai &amp; dibatalkan</button>
+                    <button type="button" onClick={() => setTab("selesai")} className="btn btn-secondary">Lihat riwayat booking</button>
                   </div>
                 </>
               ) : (
                 <>
                   <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true"><Clock size={24} /></span>
-                  <h2 className="display-md mt-[var(--space-m)]">Belum ada booking yang selesai atau dibatalkan.</h2>
+                  <h2 className="display-md mt-[var(--space-m)]">Belum ada riwayat booking.</h2>
                   <p className="lead mt-[var(--space-s)] max-w-[52ch]">
-                    Booking yang sudah selesai atau dibatalkan akan muncul di tab ini. Booking aktif dapat dipantau di tab Aktif.
+                    Booking yang selesai, dibatalkan, atau terkonfirmasi dengan tanggal yang sudah lewat akan muncul di tab ini.
                   </p>
                   <button type="button" onClick={() => setTab("aktif")} className="btn btn-primary mt-[var(--space-m)]">Lihat booking aktif</button>
                 </>
