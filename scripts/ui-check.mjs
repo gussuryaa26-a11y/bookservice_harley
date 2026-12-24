@@ -15,6 +15,46 @@ const executablePath =
   process.env.CHROME_PATH || "C:\\Users\\LENOVO\\.agent-browser\\browsers\\chrome-154.0.8037.57\\chrome.exe";
 
 const browser = await chromium.launch({ executablePath, headless: true });
+
+// Fixture uji UI: seed bersih tidak berisi booking; buat 1 booking PENDING untuk menguji antrean & detail admin.
+async function createPendingBookingFixture() {
+  try {
+    const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const [y, m, d] = todayKey.split("-").map(Number);
+    const dt = new Date(y, m - 1, d, 12);
+    dt.setDate(dt.getDate() + 7);
+    const date = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    const loginRes = await fetch(`${BASE}/api/auth/rider/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "raka@hdservice.id", password: "Raka1234" }),
+    });
+    const setCookies = typeof loginRes.headers.getSetCookie === "function" ? loginRes.headers.getSetCookie() : [];
+    const cookie = (setCookies.find((c) => c.startsWith("hd_rider_session=")) || "").split(";")[0];
+    if (!loginRes.ok || !cookie) return;
+    const motosRes = await fetch(`${BASE}/api/motorcycles`, { headers: { Cookie: cookie } });
+    if (!motosRes.ok) return;
+    const motos = await motosRes.json();
+    const moto = motos.motorcycles?.find((item) => item.activeBookings === 0);
+    if (!moto) return;
+    await fetch(`${BASE}/api/bookings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        motorcycleId: moto.id,
+        dealerId: "indomobil-jakarta",
+        serviceId: "diagnostic",
+        date,
+        timeSlot: "13:00",
+        notes: "Fixture uji UI antrean admin.",
+      }),
+    });
+  } catch {
+    // Bila fixture gagal dibuat, UI check tetap berjalan terhadap data yang ada.
+  }
+}
+await createPendingBookingFixture();
+
 const issues = [];
 const results = [];
 

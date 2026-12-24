@@ -82,11 +82,11 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 
 | Peran | Nama | Email | Password | Catatan |
 |---|---|---|---|---|
-| Rider | Raka Pratama | `raka@hdservice.id` | `Raka1234` | 2 motor; tempat tinggal Jakarta Selatan; `HD-0001` `IN_PROGRESS` (Street Glide), `HD-0002` `CONFIRMED` (Pan America), `HD-0005`/`HD-0009`/`HD-0011` `COMPLETED`, `HD-0006`/`HD-0007` `CANCELLED`. Kedua motor sedang terkunci booking aktif sehingga tidak bisa booking baru sampai selesai/dibatalkan |
-| Rider | Dimas Saputra | `dimas@hdservice.id` | `Dimas1234` | 1 motor; tempat tinggal Bandung; `HD-0008` `PENDING` menunggu suku cadang (motor terkunci) |
-| Admin Dealer | — | pilih dealer di formulir | PIN `1234` | Mis. Indomobil Jakarta: Pending HD-0003/0008, Confirmed HD-0002, Sedang dikerjakan HD-0001, pembatalan HD-0004/0006/0007 |
+| Rider | Raka Pratama | `raka@hdservice.id` | `Raka1234` | 2 motor: Street Glide 2023 & Pan America 1250 Special 2023; tempat tinggal Jakarta Selatan; belum ada booking (garasi siap dipakai booking baru) |
+| Rider | Dimas Saputra | `dimas@hdservice.id` | `Dimas1234` | 1 motor: Fat Boy 114 2022; tempat tinggal Bandung; belum ada booking |
+| Admin Dealer | — | pilih dealer di formulir | PIN `1234` | Semua dealer kosong dari booking — antrean dimulai dari nol |
 
-Klik kartu akun demo di halaman login untuk mengisi otomatis. Tanggal demo relatif terhadap hari saat `npm run db:seed` dijalankan (WIB).
+Seed hanya membuat **2 akun rider demo**, **3 motor milik akun tersebut**, **6 dealer resmi**, dan **5 layanan**; seluruh data booking/transaksi demo sudah dihapus. Klik kartu akun demo di halaman login untuk mengisi otomatis.
 
 ---
 
