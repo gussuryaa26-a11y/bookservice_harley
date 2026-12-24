@@ -571,8 +571,8 @@ function BookingWizard() {
             Buat booking <span className="text-accent-text">servis.</span>
           </h1>
           <p className="lead mt-[var(--space-s)] max-w-[64ch]">
-            Pilih motor, dealer resmi, layanan, dan slot kedatangan. Booking langsung <strong>terkonfirmasi</strong>, slot
-            terkunci, dan QR check-in langsung dibuat untuk verifikasi saat Anda tiba di dealer.
+            Pilih motor, dealer resmi, layanan, dan slot kedatangan. Booking langsung dan dapatkan QR check-in untuk verifikasi
+            saat Anda tiba di dealer.
           </p>
         </div>
       </div>
