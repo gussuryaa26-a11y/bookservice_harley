@@ -24,6 +24,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
+import { QrCheckinCard } from "@/components/qr-checkin-card";
 import { useSession, useToast } from "@/components/providers";
 import {
   addDaysKey,
@@ -426,7 +427,7 @@ function BookingWizard() {
       }
       clearBookingDraft();
       setResult(data.booking as BookingApiItem);
-      toast("Booking diterima dan menunggu konfirmasi dealer.", "success");
+      toast("Booking langsung terkonfirmasi. QR check-in siap digunakan.", "success");
     } catch {
       const message = "Server tidak dapat dihubungi. Booking Anda belum terkirim — silakan coba lagi.";
       setSubmitError(message);
@@ -480,7 +481,7 @@ function BookingWizard() {
     );
   }
 
-  /* ---------- Success screen: menunggu konfirmasi dealer ---------- */
+  /* ---------- Success screen: booking langsung terkonfirmasi ---------- */
   if (result) {
     return (
       <div className="container-hd py-[var(--space-l)]">
@@ -488,17 +489,16 @@ function BookingWizard() {
           <div className="card overflow-hidden shadow-[var(--shadow-near),var(--shadow-far)]" role="status">
             <div className="h-[4px] bg-accent" aria-hidden="true" />
             <div className="p-[var(--space-l)] sm:p-[var(--space-2xl)]">
-              <span className="inline-flex h-14 w-14 items-center justify-center bg-[color:var(--warning-bg)] text-[color:var(--warning-text)]" aria-hidden="true">
-                <Clock size={30} />
+              <span className="inline-flex h-14 w-14 items-center justify-center bg-[color:var(--success-bg)] text-[color:var(--success)]" aria-hidden="true">
+                <CheckCircle2 size={30} />
               </span>
               <p className="eyebrow mt-[var(--space-m)]">Booking diterima</p>
               <h1 ref={resultHeadingRef} tabIndex={-1} className="display-xl mt-[var(--space-s)] outline-none">
-                Menunggu <span className="text-accent-text">konfirmasi dealer.</span>
+                Booking <span className="text-accent-text">terkonfirmasi.</span>
               </h1>
               <p className="lead mt-[var(--space-m)] max-w-[60ch]">
-                Booking Anda sudah tercatat dengan status <strong>Pending</strong> dan <strong>slot sudah dipesan</strong> untuk
-                Anda. Admin dealer akan memeriksa ketersediaan suku cadang, lalu memilih <strong>konfirmasi</strong>,{" "}
-                <strong>tetap pending</strong>, atau <strong>membatalkan</strong>. Pantau perubahan status di halaman booking.
+                Booking Anda langsung berstatus <strong>Terkonfirmasi</strong> dan <strong>slot sudah dikunci</strong>. Tunjukkan QR
+                check-in di bawah ini kepada Admin Dealer saat Anda tiba di dealer untuk memulai pengerjaan servis.
               </p>
 
               <div className="mt-[var(--space-l)] grid gap-px border border-line bg-line sm:grid-cols-3">
@@ -540,6 +540,10 @@ function BookingWizard() {
                 </div>
               </dl>
 
+              <div className="mt-[var(--space-l)]">
+                <QrCheckinCard booking={result} compact />
+              </div>
+
               <div className="mt-[var(--space-l)] flex flex-col gap-[var(--space-xs)] sm:flex-row sm:flex-wrap">
                 <Link href={`/rider/booking/${result.id}`} className="btn btn-primary btn-lg">
                   Pantau status booking <ArrowRight size={18} aria-hidden="true" />
@@ -567,8 +571,8 @@ function BookingWizard() {
             Buat booking <span className="text-accent-text">servis.</span>
           </h1>
           <p className="lead mt-[var(--space-s)] max-w-[64ch]">
-            Pilih motor, dealer resmi, layanan, dan slot kedatangan. Booking dikirim dengan status <strong>Pending</strong> dan
-            akan dikonfirmasi Admin Dealer sesuai ketersediaan suku cadang di dealer.
+            Pilih motor, dealer resmi, layanan, dan slot kedatangan. Booking langsung <strong>terkonfirmasi</strong>, slot
+            terkunci, dan QR check-in langsung dibuat untuk verifikasi saat Anda tiba di dealer.
           </p>
         </div>
       </div>
@@ -903,7 +907,7 @@ function BookingWizard() {
                   <fieldset>
                     <legend className="field-label mb-[var(--space-2xs)]">3. Gelombang jam mulai</legend>
                     <p id="slot-hint" className="field-hint mb-[var(--space-xs)]">
-                      Pilih salah satu gelombang jam mulai. Setiap gelombang menerima maksimal {availability?.slotCapacity ?? 4} slot. Estimasi durasi layanan {availability?.durationMinutes ?? selectedService?.durationMinutes ?? 0} menit. Booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya; gelombang penuh tidak dapat dipilih.
+                      Pilih salah satu gelombang jam mulai. Setiap gelombang menerima maksimal {availability?.slotCapacity ?? 4} slot. Estimasi durasi layanan {availability?.durationMinutes ?? selectedService?.durationMinutes ?? 0} menit. Booking aktif (Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya; gelombang penuh tidak dapat dipilih.
                     </p>
                     {availabilityLoading ? (
                       <div className="flex flex-wrap gap-[var(--space-2xs)]" role="status" aria-label="Memuat gelombang jam mulai">
@@ -1012,8 +1016,8 @@ function BookingWizard() {
                   </section>
 
                   <div className="border-l-[4px] border-accent bg-[color:var(--warning-bg)] p-[var(--space-s)] text-[color:var(--warning-text)]">
-                    <p className="flex items-start gap-[var(--space-2xs)] text-[length:var(--step-0)] font-bold"><Clock size={19} className="mt-0.5 shrink-0" aria-hidden="true" /> Booking dikirim dengan status Pending.</p>
-                    <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">Slot Anda langsung dipesan dan kapasitas berkurang sejak booking dikirim. Admin dealer akan memeriksa ketersediaan suku cadang lalu memilih <strong>konfirmasi</strong>, <strong>tetap pending</strong>, atau <strong>membatalkan</strong> booking. Anda akan melihat alasannya di halaman booking. Tidak ada pembayaran di muka.</p>
+                    <p className="flex items-start gap-[var(--space-2xs)] text-[length:var(--step-0)] font-bold"><Clock size={19} className="mt-0.5 shrink-0" aria-hidden="true" /> Booking langsung berstatus Terkonfirmasi.</p>
+                    <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">Slot Anda langsung terkunci dan QR check-in dibuat otomatis. Tunjukkan QR tersebut ke Admin Dealer saat tiba untuk memulai pengerjaan servis. Tidak ada pembayaran di muka.</p>
                   </div>
 
                   <div className="flex flex-col-reverse gap-[var(--space-xs)] border-t border-line pt-[var(--space-m)] sm:flex-row sm:justify-between">
@@ -1046,7 +1050,7 @@ function BookingWizard() {
                     <p className="font-display text-[length:var(--step-3)] font-extrabold leading-none">{selectedService ? formatRupiah(selectedService.price) : "—"}</p>
                   </div>
                 </div>
-                <p className="mt-[var(--space-m)] flex items-start gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] leading-relaxed text-ink-3"><Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> Booking berstatus Pending sampai Admin Dealer memilih konfirmasi, tetap pending, atau membatalkan.</p>
+                <p className="mt-[var(--space-m)] flex items-start gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] leading-relaxed text-ink-3"><Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> Booking langsung terkonfirmasi dan siap check-in dengan QR saat Anda tiba di dealer.</p>
               </div>
             </div>
           </aside>

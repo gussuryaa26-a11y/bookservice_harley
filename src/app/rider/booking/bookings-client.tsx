@@ -145,7 +145,7 @@ function BookingsContent() {
               <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true"><CalendarCheck size={24} /></span>
               <h2 className="display-md mt-[var(--space-m)]">Belum ada booking servis.</h2>
               <p className="lead mt-[var(--space-s)] max-w-[52ch]">
-                Pilih motor di garasi, dealer resmi terdekat, dan paket servis. Booking akan dikirim dengan status Pending untuk
+                Pilih motor di garasi, dealer resmi terdekat, dan paket servis. Booking langsung terkonfirmasi dengan QR check-in untuk
                 dikonfirmasi Admin Dealer.
               </p>
               <div className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] sm:flex-row">

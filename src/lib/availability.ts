@@ -37,7 +37,6 @@ export interface DealerDateAvailability {
   totalWaves: number;
   totalSlots: number;
   activeBookings: number;
-  pendingBookings: number;
   confirmedBookings: number;
   inProgressBookings: number;
   maxWaveUsed: number;
@@ -48,7 +47,7 @@ export interface DealerDateAvailability {
 /**
  * Ketersediaan slot dealer pada satu tanggal.
  * Setiap gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00) punya kuota sendiri
- * sebesar `dealer.slotCapacity`. Booking aktif (PENDING, CONFIRMED, IN_PROGRESS)
+ * sebesar `dealer.slotCapacity`. Booking aktif (CONFIRMED, IN_PROGRESS)
  * mengurangi kuota gelombangnya masing-masing; durasi layanan hanya informasi estimasi.
  */
 export async function getDealerAvailability(
@@ -116,7 +115,6 @@ export async function getDealerAvailability(
     totalWaves,
     totalSlots,
     activeBookings: active.length,
-    pendingBookings: active.filter((b) => b.status === "PENDING").length,
     confirmedBookings: active.filter((b) => b.status === "CONFIRMED").length,
     inProgressBookings: active.filter((b) => b.status === "IN_PROGRESS").length,
     maxWaveUsed,

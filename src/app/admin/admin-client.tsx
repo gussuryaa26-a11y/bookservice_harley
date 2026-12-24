@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
+import { AdminScanQr } from "./scan-qr";
 import { useSession, useToast } from "@/components/providers";
 import { formatDateLong, formatDateShort, formatNumber, formatRupiah, getServiceEndTime, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
 import { getTimeZoneLabel } from "@/lib/constants";
@@ -91,9 +92,9 @@ function AdminOverview() {
     if (!data) return [];
     const today = data.today;
     return data.bookings
-      .filter((b) => b.status === "PENDING" || b.status === "IN_PROGRESS" || (b.status === "CONFIRMED" && b.date <= today))
+      .filter((b) => b.status === "IN_PROGRESS" || (b.status === "CONFIRMED" && b.date <= today))
       .sort((a, b) => {
-        const order: Record<string, number> = { PENDING: 0, CONFIRMED: 1, IN_PROGRESS: 2 };
+        const order: Record<string, number> = { IN_PROGRESS: 0, CONFIRMED: 1 };
         const diff = (order[a.status] ?? 9) - (order[b.status] ?? 9);
         if (diff !== 0) return diff;
         return `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`);
@@ -157,6 +158,7 @@ function AdminOverview() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
+              <AdminScanQr dealerId={dealer.id} />
               <button type="button" onClick={() => void load(true)} className="btn btn-secondary btn-sm" disabled={refreshing} aria-busy={refreshing}>
                 <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" /> {refreshing ? "Memperbarui…" : "Muat ulang data"}
               </button>
@@ -204,14 +206,14 @@ function AdminOverview() {
             </div>
 
             <div className="card relative overflow-hidden p-[var(--space-m)]">
-              <div className={`absolute inset-x-0 top-0 h-[3px] ${kpis.pendingConfirmation > 0 ? "bg-accent" : "bg-[color:var(--success)]"}`} aria-hidden="true" />
+              <div className="absolute inset-x-0 top-0 h-[3px] bg-accent" aria-hidden="true" />
               <div className="flex items-start justify-between gap-[var(--space-s)]">
-                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Perlu konfirmasi dealer</dt>
+                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Terkonfirmasi hari ini</dt>
                 <Clock size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
               </div>
-              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.pendingConfirmation}</dd>
+              <dd className="mt-[var(--space-s)] font-display text-[length:var(--step-7)] font-extrabold leading-[0.85]">{kpis.confirmedToday}</dd>
               <dd className="mt-[var(--space-s)] text-[length:var(--step--1)] text-ink-2">
-                <strong className="font-semibold text-ink">{kpis.pendingToday}</strong> jadwal hari ini menunggu keputusan: konfirmasi, pending, atau batalkan.
+                <strong className="font-semibold text-ink">{kpis.inProgress}</strong> sedang dikerjakan · <strong className="font-semibold text-ink">{kpis.completed}</strong> selesai
               </dd>
             </div>
 
@@ -235,7 +237,7 @@ function AdminOverview() {
               <p className="eyebrow">Ketersediaan slot</p>
               <h2 id="slot-range-heading" className="display-lg mt-[var(--space-2xs)]">7 hari ke depan</h2>
               <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                Gelombang jam mulai 09:00, 11:00, 13:00, 15:00, dan 17:00 (sesuai jam buka dealer). Booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya masing-masing. Angka menunjukkan slot terpakai / kuota.
+                Gelombang jam mulai 09:00, 11:00, 13:00, 15:00, dan 17:00 (sesuai jam buka dealer). Booking aktif (Terkonfirmasi, Sedang dikerjakan) memakai kuota gelombangnya masing-masing. Angka menunjukkan slot terpakai / kuota.
               </p>
             </div>
             <p className="text-[length:var(--step--1)] text-ink-3">Kuota per gelombang: <strong className="font-semibold text-ink">{dealer.slotCapacity} slot</strong></p>
@@ -265,7 +267,7 @@ function AdminOverview() {
                           {day.activeBookings} booking aktif · {day.totalWaves} gelombang
                         </p>
                         <p className="mt-0.5 text-[length:var(--step--2)] leading-snug text-ink-3">
-                          {day.pendingBookings} pending · {day.confirmedBookings} terkonfirmasi · {day.inProgressBookings} dikerjakan
+                          {day.confirmedBookings} terkonfirmasi · {day.inProgressBookings} dikerjakan
                         </p>
                         {fullDay && <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] font-bold uppercase tracking-[0.06em] text-[color:var(--danger-text)]">Semua gelombang penuh</p>}
                         <div className="mt-auto flex flex-wrap gap-1 border-t border-line pt-[var(--space-xs)]">
@@ -294,7 +296,7 @@ function AdminOverview() {
               <div>
                 <p className="eyebrow">Antrean prioritas</p>
                 <h2 id="prioritas-heading" className="display-lg mt-[var(--space-2xs)]">Perlu tindakan</h2>
-                <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">{priorityBookings.length} booking menunggu konfirmasi, mulai dikerjakan, atau ditandai selesai.</p>
+                <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">{priorityBookings.length} booking siap dimulai atau sedang dikerjakan.</p>
               </div>
               <Link href="/admin/antrean" className="link-arrow">Semua antrean <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
@@ -305,7 +307,7 @@ function AdminOverview() {
                   <ClipboardList size={24} className="mt-0.5 shrink-0 text-[color:var(--success)]" aria-hidden="true" />
                   <div>
                     <h3 className="font-display text-[length:var(--step-2)] font-bold uppercase">Antrean terkendali</h3>
-                    <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">Tidak ada booking yang menunggu konfirmasi atau tindakan saat ini.</p>
+                    <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">Tidak ada booking yang perlu dimulai atau sedang dikerjakan saat ini.</p>
                   </div>
                 </div>
                 <Link href="/admin/antrean" className="btn btn-secondary btn-sm shrink-0">Lihat semua booking</Link>
@@ -326,7 +328,6 @@ function AdminOverview() {
                             <StatusBadge status={booking.status} />
                           </div>
                           <p className="mt-1 text-[length:var(--step--1)] text-ink-2">{booking.service.name} · {formatDateShort(booking.date)} · {formatRupiah(booking.estimatedTotal)}</p>
-                          {booking.status === "PENDING" && booking.statusReason && <p className="mt-1 line-clamp-2 text-[length:var(--step--2)] leading-snug text-ink-3">{booking.statusReason}</p>}
                           {booking.status === "CONFIRMED" && (
                             <p className="mt-1 text-[length:var(--step--2)] leading-snug text-ink-3">
                               {booking.date < today ? `Dijadwalkan ${formatDateShort(booking.date)} — konfirmasi kedatangan lalu mulai kerjakan.` : "Rider dijadwalkan datang pada jadwal ini."}
@@ -335,7 +336,7 @@ function AdminOverview() {
                         </div>
                       </div>
                       <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-sm shrink-0 self-start sm:self-auto">
-                        {booking.status === "PENDING" ? "Tindak lanjuti" : booking.status === "CONFIRMED" ? "Mulai kerjakan" : "Selesaikan"} <ChevronRight size={14} aria-hidden="true" />
+                        {booking.status === "CONFIRMED" ? "Mulai kerjakan" : "Selesaikan"} <ChevronRight size={14} aria-hidden="true" />
                       </Link>
                     </div>
                   </li>
@@ -366,7 +367,7 @@ function AdminOverview() {
               <ul className="mt-[var(--space-s)] flex flex-col">
                 {[
                   { href: "/admin/antrean", icon: ClipboardList, title: "Antrean booking", text: `${bookings.length} booking tercatat` },
-                  { href: "/admin/antrean?status=PENDING", icon: Clock, title: "Menunggu konfirmasi", text: `${kpis.pendingConfirmation} booking perlu keputusan dealer` },
+                  { href: "/admin/antrean?status=CONFIRMED", icon: Clock, title: "Terkonfirmasi", text: `${kpis.confirmedToday} jadwal hari ini siap dimulai` },
                   { href: "/admin/antrean?status=IN_PROGRESS", icon: Wrench, title: "Sedang dikerjakan", text: `${kpis.inProgress} booking sedang dikerjakan` },
                   { href: `/dealer?dealer=${dealer.id}`, icon: MapPin, title: "Peta dealer", text: "Lihat profil & sisa slot" },
                 ].map((item, index) => {
@@ -400,9 +401,9 @@ function AdminOverview() {
 
         <p className="mt-[var(--space-xl)] flex items-start gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
           <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          Portal admin prototipe: akses per dealer menggunakan PIN demo {SHOP_INFO.adminPinDemo}. Booking baru berstatus Pending sampai
-          admin memilih konfirmasi, tetap pending, atau batalkan. Status Sedang dikerjakan dan Selesai diperbarui saat rider tiba dan
-          saat pengerjaan berakhir.
+          Portal admin prototipe: akses per dealer menggunakan PIN demo {SHOP_INFO.adminPinDemo}. Booking baru langsung berstatus
+          Terkonfirmasi. Saat rider tiba, pindai QR check-in untuk langsung memulai pengerjaan; status Selesai diperbarui setelah
+          pengerjaan berakhir.
         </p>
       </div>
     </div>

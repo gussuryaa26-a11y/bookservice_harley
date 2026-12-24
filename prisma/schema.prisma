@@ -83,8 +83,9 @@ model Booking {
   date             String // YYYY-MM-DD (waktu lokal dealer)
   timeSlot         String // HH:mm (jam mulai servis)
   durationMinutes  Int         @default(60) // snapshot durasi servis saat booking dibuat
-  status           String      @default("PENDING") // PENDING | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
-  statusReason     String? // alasan pending / pembatalan dari admin
+  status           String      @default("CONFIRMED") // CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
+  statusReason     String? // alasan pembatalan dari admin
+  checkinToken     String?     @unique // token acak untuk QR check-in kedatangan
   notes            String? // catatan rider
   mileageAtService Int?
   estimatedTotal   Int         @default(0) // harga paket (informasi, bukan tagihan final)

@@ -4,14 +4,13 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatDateShort, formatRupiah, getServiceEndTime, getTimeZoneLabel, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
-const PROGRESS_STEPS = ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"];
+const PROGRESS_STEPS = ["CONFIRMED", "IN_PROGRESS", "COMPLETED"];
 
 export function BookingCard({ booking }: { booking: BookingApiItem }) {
   const cancelled = booking.status === "CANCELLED";
   const completed = booking.status === "COMPLETED";
   const stepIndex = Math.max(0, PROGRESS_STEPS.indexOf(booking.status));
   const percent = Math.round(((stepIndex + 1) / PROGRESS_STEPS.length) * 100);
-  const isPending = booking.status === "PENDING";
 
   return (
     <article className="card flex h-full flex-col p-[var(--space-m)]">
@@ -44,11 +43,11 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
         </div>
       </dl>
 
-      {isPending && (
-        <div className="mt-[var(--space-s)] border-l-[3px] border-accent bg-[color:var(--warning-bg)] p-[var(--space-xs)] text-[color:var(--warning-text)]">
-          <p className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em]">Menunggu keputusan dealer</p>
+      {booking.status === "CONFIRMED" && (
+        <div className="mt-[var(--space-s)] border-l-[3px] border-accent bg-base p-[var(--space-xs)] text-ink-2">
+          <p className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em] text-ink">Tunjukkan QR check-in di dealer</p>
           <p className="mt-1 text-[length:var(--step--1)] leading-snug">
-            {booking.statusReason || "Slot Anda sudah dipesan. Admin dealer akan mengonfirmasi atau membatalkan sesuai ketersediaan suku cadang."}
+            Buka detail booking untuk menampilkan QR verifikasi kedatangan. Admin akan memindainya untuk memulai pengerjaan.
           </p>
         </div>
       )}

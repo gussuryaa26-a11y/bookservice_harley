@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, jsonError, readJson, requireAdmin } from "@/lib/http";
@@ -46,9 +47,8 @@ export async function GET(request: Request) {
 
 /**
  * POST /api/bookings — buat booking baru.
- * - Booking baru selalu berstatus PENDING (menunggu keputusan Admin Dealer).
- * - PENDING langsung memesan/menempati kuota gelombang jam mulai.
- * - Setiap gelombang (09:00, 11:00, 13:00, 15:00, 17:00 yang masih dalam jam buka) punya kuota `slotCapacity`.
+ * - Booking baru langsung berstatus CONFIRMED dan memesan kuota gelombang jam mulai.
+ * - Setiap booking mendapat `checkinToken` unik untuk QR check-in kedatangan.
  */
 export async function POST(request: Request) {
   const sessionRider = await getRiderSession();
@@ -134,13 +134,14 @@ export async function POST(request: Request) {
       });
       if (sameBike) {
         throw new ApiError(
-          `Motor ini masih memiliki booking servis aktif (${sameBike.code} · ${sameBike.status === "PENDING" ? "Menunggu konfirmasi" : sameBike.status === "CONFIRMED" ? "Terkonfirmasi" : "Sedang dikerjakan"} · ${sameBike.date} ${sameBike.timeSlot}). Selesaikan atau batalkan booking tersebut sebelum membuat booking baru.`,
+          `Motor ini masih memiliki booking servis aktif (${sameBike.code} · ${sameBike.status === "CONFIRMED" ? "Terkonfirmasi" : "Sedang dikerjakan"} · ${sameBike.date} ${sameBike.timeSlot}). Selesaikan atau batalkan booking tersebut sebelum membuat booking baru.`,
           409,
           { field: "motorcycleId" },
         );
       }
 
       const code = await nextBookingCode(tx);
+      const checkinToken = randomBytes(16).toString("hex");
       const created = await tx.booking.create({
         data: {
           code,
@@ -152,7 +153,9 @@ export async function POST(request: Request) {
           date,
           timeSlot,
           durationMinutes: service.durationMinutes,
-          status: "PENDING",
+          status: "CONFIRMED",
+          confirmedAt: new Date(),
+          checkinToken,
           notes: notes || null,
           mileageAtService: motorcycle.mileage,
           estimatedTotal: service.price,
@@ -160,7 +163,7 @@ export async function POST(request: Request) {
         include: BOOKING_INCLUDE,
       });
       const full = await getBookingDetail(tx, created.id);
-      return { booking: full, status: "PENDING" };
+      return { booking: full, status: "CONFIRMED" };
     });
 
     return NextResponse.json(result, { status: 201 });

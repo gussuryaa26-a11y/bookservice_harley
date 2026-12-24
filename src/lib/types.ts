@@ -84,6 +84,7 @@ export interface BookingApiItem {
   durationMinutes: number;
   status: string;
   statusReason: string | null;
+  checkinToken: string | null;
   notes: string | null;
   mileageAtService: number | null;
   estimatedTotal: number;
@@ -132,8 +133,6 @@ export interface AdminKpis {
   remainingSlotsNow: number;
   totalSlotsToday: number;
   remainingSlotsToday: number;
-  pendingConfirmation: number;
-  pendingToday: number;
   confirmedToday: number;
   inProgress: number;
   completed: number;
@@ -181,7 +180,6 @@ export interface AdminAvailabilityDate {
   totalWaves: number;
   totalSlots: number;
   activeBookings: number;
-  pendingBookings: number;
   confirmedBookings: number;
   inProgressBookings: number;
   maxWaveUsed: number;

@@ -1,34 +1,33 @@
 // Konstanta domain yang aman dipakai di client maupun server.
 
-export const STATUS_ORDER = ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const;
+export const STATUS_ORDER = ["CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const;
 
 export type BookingStatus = (typeof STATUS_ORDER)[number];
 
-/** Status yang menempati slot servis: pending sudah memesan slot, terkonfirmasi, dan sedang dikerjakan. */
-export const ACTIVE_SLOT_STATUSES: string[] = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
+/** Status yang menempati slot servis: terkonfirmasi dan sedang dikerjakan. */
+export const ACTIVE_SLOT_STATUSES: string[] = ["CONFIRMED", "IN_PROGRESS"];
 
 /** Status akhir: booking tidak lagi aktif. */
 export const TERMINAL_STATUSES: string[] = ["COMPLETED", "CANCELLED"];
 
-/** Semua status yang masih berjalan (termasuk PENDING). */
-export const ACTIVE_RIDER_STATUSES: string[] = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
+/** Semua status yang masih berjalan (mengunci motor). */
+export const ACTIVE_RIDER_STATUSES: string[] = ["CONFIRMED", "IN_PROGRESS"];
 
 export function isBookingActive(status: string): boolean {
   return !TERMINAL_STATUSES.includes(status);
 }
 
 /**
- * Booking rider dianggap "Aktif / Akan datang" bila PENDING, IN_PROGRESS, atau CONFIRMED yang tanggalnya belum lewat.
+ * Booking rider dianggap "Aktif / Akan datang" bila IN_PROGRESS, atau CONFIRMED yang tanggalnya belum lewat.
  * CONFIRMED yang tanggalnya sudah lewat otomatis masuk Riwayat.
  */
 export function isRiderBookingActive(status: string, date: string, today: string = todayJakartaKey()): boolean {
-  if (status === "PENDING" || status === "IN_PROGRESS") return true;
+  if (status === "IN_PROGRESS") return true;
   if (status === "CONFIRMED") return date >= today;
   return false;
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Menunggu konfirmasi",
   CONFIRMED: "Terkonfirmasi",
   IN_PROGRESS: "Sedang dikerjakan",
   COMPLETED: "Selesai",
@@ -36,16 +35,14 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const STATUS_HINTS: Record<string, string> = {
-  PENDING: "Booking menunggu keputusan Admin Dealer. Slot sudah dipesan untuk Anda selama menunggu.",
-  CONFIRMED: "Booking terkonfirmasi. Datang sesuai jadwal yang dipilih.",
+  CONFIRMED: "Booking terkonfirmasi dan slot terkunci. Tunjukkan QR check-in saat tiba di dealer.",
   IN_PROGRESS: "Rider sudah datang dan motor sedang dikerjakan di dealer.",
   COMPLETED: "Pengerjaan servis telah selesai.",
   CANCELLED: "Booking dibatalkan. Lihat alasan pembatalan dari dealer.",
 };
 
-/** Transisi status booking yang diizinkan untuk Admin Dealer (selain aksi keputusan manual). */
+/** Transisi status booking yang diizinkan untuk Admin Dealer. */
 export const ADMIN_NEXT_STATUSES: Record<string, string[]> = {
-  PENDING: [],
   CONFIRMED: ["IN_PROGRESS"],
   IN_PROGRESS: ["COMPLETED"],
   COMPLETED: [],
@@ -53,10 +50,16 @@ export const ADMIN_NEXT_STATUSES: Record<string, string[]> = {
 };
 
 export const STATUS_ACTION_LABELS: Record<string, string> = {
-  CONFIRMED: "Konfirmasi booking",
-  IN_PROGRESS: "Mulai dikerjakan",
-  COMPLETED: "Selesaikan servis",
+  CONFIRMED: "Mulai dikerjakan",
+  IN_PROGRESS: "Selesaikan servis",
+  COMPLETED: "Selesai",
 };
+
+/** Prefix payload QR check-in: HDCHK1:<booking.code>:<checkinToken> */
+export const CHECKIN_QR_PREFIX = "HDCHK1";
+export function buildCheckinPayload(code: string, token: string): string {
+  return `${CHECKIN_QR_PREFIX}:${code}:${token}`;
+}
 
 export const ISLANDS = ["Jawa", "Bali", "Sumatera", "Kalimantan", "Sulawesi"] as const;
 
@@ -345,8 +348,6 @@ export function decodeVinPrefix(vin: string): { model: string; year: number } | 
 
 export function statusBadgeClass(status: string): string {
   switch (status) {
-    case "PENDING":
-      return "badge badge-amber";
     case "CONFIRMED":
       return "badge badge-blue";
     case "IN_PROGRESS":

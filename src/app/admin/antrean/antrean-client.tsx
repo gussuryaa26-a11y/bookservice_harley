@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertCircle, ArrowLeft, CalendarDays, RefreshCw, ShieldCheck } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
 import { AdminQueue } from "@/components/admin-queue";
+import { AdminScanQr } from "../scan-qr";
 import { useSession, useToast } from "@/components/providers";
 import { formatDateLong, SHOP_INFO } from "@/lib/constants";
 import type { AdminDashboardData } from "@/lib/types";
@@ -106,14 +107,14 @@ function QueueContent() {
   }
 
   const { bookings, kpis, dealer } = data;
-  const needAction = bookings.filter((b) => b.status === "PENDING" || b.status === "IN_PROGRESS" || (b.status === "CONFIRMED" && b.date <= data.today)).length;
+  const needAction = bookings.filter((b) => b.status === "IN_PROGRESS" || (b.status === "CONFIRMED" && b.date <= data.today)).length;
   const inProgress = bookings.filter((b) => b.status === "IN_PROGRESS").length;
   const completed = bookings.filter((b) => b.status === "COMPLETED").length;
   const cancelled = bookings.filter((b) => b.status === "CANCELLED").length;
 
   const stats = [
     { label: "Total booking", value: bookings.length, hint: `${kpis.todayBookings} jadwal hari ini` },
-    { label: "Perlu tindakan", value: needAction, hint: "Konfirmasi, mulai kerjakan, atau selesaikan", highlight: needAction > 0 },
+    { label: "Perlu tindakan", value: needAction, hint: "Mulai kerjakan via QR atau selesaikan", highlight: needAction > 0 },
     { label: "Sedang dikerjakan", value: inProgress, hint: `${kpis.usedSlotsNow}/${kpis.slotCapacity} slot terpakai saat ini` },
     { label: "Selesai", value: completed, hint: `${cancelled} booking dibatalkan` },
   ];
@@ -139,9 +140,12 @@ function QueueContent() {
                 <span>Filter status dan pencarian tersimpan di tautan halaman.</span>
               </p>
             </div>
-            <button type="button" onClick={() => void load(true)} className="btn btn-secondary btn-sm shrink-0 self-start lg:self-auto" disabled={refreshing} aria-busy={refreshing}>
-              <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" /> {refreshing ? "Memperbarui…" : "Muat ulang antrean"}
-            </button>
+            <div className="flex shrink-0 flex-wrap items-center gap-[var(--space-2xs)] self-start lg:self-auto">
+              <AdminScanQr dealerId={dealer.id} />
+              <button type="button" onClick={() => void load(true)} className="btn btn-secondary btn-sm" disabled={refreshing} aria-busy={refreshing}>
+                <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" /> {refreshing ? "Memperbarui…" : "Muat ulang antrean"}
+              </button>
+            </div>
           </div>
 
           <dl className="mt-[var(--space-l)] grid gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">

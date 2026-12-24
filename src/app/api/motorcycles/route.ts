@@ -27,7 +27,7 @@ export async function GET() {
     rider: rider.name,
     motorcycles: motorcycles.map((moto) => {
       const lastCompleted = moto.bookings.find((b) => b.status === "COMPLETED") ?? null;
-      // Booking aktif = PENDING, CONFIRMED, IN_PROGRESS. CANCELLED dan COMPLETED tidak mengunci motor.
+      // Booking aktif = CONFIRMED, IN_PROGRESS. CANCELLED dan COMPLETED tidak mengunci motor.
       const active = moto.bookings
         .filter((b) => ACTIVE_RIDER_STATUSES.includes(b.status))
         .sort((a, b) => `${a.date}${a.timeSlot}`.localeCompare(`${b.date}${b.timeSlot}`));

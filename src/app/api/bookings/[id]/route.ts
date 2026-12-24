@@ -32,12 +32,8 @@ interface PatchBookingBody {
 
 /**
  * PATCH /api/bookings/:id — aksi Admin Dealer.
- * Alur status: PENDING → CONFIRMED → IN_PROGRESS → COMPLETED, atau CANCELLED (final).
- *  - PENDING → CONFIRMED: slot sudah dipesan sejak PENDING, jadi tidak mengurangi kapasitas lagi.
- *  - CONFIRMED → PENDING / CANCELLED (sebelum dikerjakan). PENDING tetap memakai slot; CANCELLED melepas slot.
- *  - CONFIRMED → IN_PROGRESS ("mulai dikerjakan").
- *  - IN_PROGRESS → COMPLETED ("selesai").
- *  - CANCELLED wajib alasan.
+ * Alur status: CONFIRMED → IN_PROGRESS → COMPLETED, atau CONFIRMED → CANCELLED (final, alasan wajib).
+ * Status PENDING sudah dihapus — booking baru langsung CONFIRMED.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -55,63 +51,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   if (!targetStatus) return jsonError("Status tujuan wajib diisi.", 400);
   if (!Object.prototype.hasOwnProperty.call(STATUS_LABELS, targetStatus)) {
-    return jsonError("Status booking tidak dikenali.", 409);
+    return jsonError("Status booking tidak dikenali atau sudah tidak didukung.", 409);
   }
 
   try {
     // ---------- Pembatalan (hanya sebelum dikerjakan) ----------
     if (targetStatus === "CANCELLED") {
-      if (!["PENDING", "CONFIRMED"].includes(existing.status)) {
-        return jsonError("Booking hanya dapat dibatalkan selama berstatus Menunggu konfirmasi atau Terkonfirmasi (sebelum dikerjakan).", 409);
+      if (existing.status !== "CONFIRMED") {
+        return jsonError("Booking hanya dapat dibatalkan selama berstatus Terkonfirmasi (sebelum dikerjakan).", 409);
       }
       if (reason.length < 3) return jsonError("Alasan pembatalan wajib diisi (minimal 3 karakter).", 422, { field: "reason" });
       const booking = await prisma.$transaction(async (tx) => {
         const current = await tx.booking.findUnique({ where: { id } });
         if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-        if (!["PENDING", "CONFIRMED"].includes(current.status)) {
+        if (current.status !== "CONFIRMED") {
           throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
         }
-        await tx.booking.update({ where: { id }, data: { status: "CANCELLED", statusReason: reason, cancelledAt: new Date() } });
-        return getBookingDetail(tx, id);
-      });
-      return NextResponse.json({ booking, transitioned: true });
-    }
-
-    // ---------- Penetapan / perubahan status PENDING (sebelum dikerjakan) ----------
-    if (targetStatus === "PENDING") {
-      if (!["PENDING", "CONFIRMED"].includes(existing.status)) {
-        return jsonError("Status Pending hanya dapat ditetapkan sebelum pengerjaan dimulai.", 409);
-      }
-      const booking = await prisma.$transaction(async (tx) => {
-        const current = await tx.booking.findUnique({ where: { id } });
-        if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-        if (!["PENDING", "CONFIRMED"].includes(current.status)) {
-          throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
-        }
-        // PENDING dan CONFIRMED sama-sama menempati slot; perubahan ke PENDING tidak melepas slot.
         await tx.booking.update({
           where: { id },
-          data: {
-            status: "PENDING",
-            statusReason: reason || null,
-            confirmedAt: current.status === "CONFIRMED" ? null : current.confirmedAt,
-          },
-        });
-        return getBookingDetail(tx, id);
-      });
-      return NextResponse.json({ booking, transitioned: existing.status !== "PENDING" });
-    }
-
-    // ---------- Konfirmasi booking PENDING (slot sudah dipesan sejak PENDING) ----------
-    if (targetStatus === "CONFIRMED") {
-      if (existing.status !== "PENDING") return jsonError("Hanya booking berstatus Menunggu konfirmasi yang dapat dikonfirmasi.", 409);
-      const booking = await prisma.$transaction(async (tx) => {
-        const current = await tx.booking.findUnique({ where: { id } });
-        if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
-        if (current.status !== "PENDING") throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
-        await tx.booking.update({
-          where: { id },
-          data: { status: "CONFIRMED", confirmedAt: new Date(), statusReason: null, cancelledAt: null },
+          data: { status: "CANCELLED", statusReason: reason, cancelledAt: new Date() },
         });
         return getBookingDetail(tx, id);
       });
@@ -123,10 +81,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (existing.status !== "CONFIRMED") {
         return jsonError("Status Sedang dikerjakan hanya dapat ditetapkan dari booking Terkonfirmasi.", 409);
       }
-      const booking = await prisma.booking.update({
-        where: { id },
-        data: { status: "IN_PROGRESS", startedAt: new Date() },
-        include: { motorcycle: true, dealer: true, service: true },
+      const booking = await prisma.$transaction(async (tx) => {
+        const current = await tx.booking.findUnique({ where: { id } });
+        if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
+        if (current.status !== "CONFIRMED") {
+          throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
+        }
+        await tx.booking.update({
+          where: { id },
+          data: { status: "IN_PROGRESS", startedAt: new Date() },
+        });
+        return getBookingDetail(tx, id);
       });
       return NextResponse.json({ booking, transitioned: true });
     }
@@ -145,7 +110,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     return jsonError(
-      `Perubahan status dari "${STATUS_LABELS[existing.status]}" ke "${STATUS_LABELS[targetStatus]}" tidak diizinkan.`,
+      `Perubahan status dari "${STATUS_LABELS[existing.status] ?? existing.status}" ke "${STATUS_LABELS[targetStatus]}" tidak diizinkan.`,
       409,
     );
   } catch (error) {

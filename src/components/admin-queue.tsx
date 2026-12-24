@@ -9,15 +9,13 @@ import { formatDateShort, formatDateTime, formatRupiah, getServiceEndTime, getTi
 import type { BookingApiItem } from "@/lib/types";
 
 const SORT_PRIORITY: Record<string, number> = {
-  PENDING: 0,
-  IN_PROGRESS: 1,
-  CONFIRMED: 2,
-  COMPLETED: 3,
-  CANCELLED: 4,
+  IN_PROGRESS: 0,
+  CONFIRMED: 1,
+  COMPLETED: 2,
+  CANCELLED: 3,
 };
 
 function statusSubtext(booking: BookingApiItem, today: string, timeZone: string): string | null {
-  if (booking.status === "PENDING") return booking.statusReason || "Menunggu keputusan dealer · slot sudah dipesan";
   if (booking.status === "CANCELLED") return booking.statusReason ? `Alasan: ${booking.statusReason}` : "Dibatalkan";
   if (booking.status === "CONFIRMED" && booking.date <= today) return "Rider dijadwalkan datang — siap dimulai";
   if (booking.status === "IN_PROGRESS") return booking.startedAt ? `Mulai ${formatDateTime(booking.startedAt, true, timeZone)}` : "Sedang dikerjakan";
@@ -133,7 +131,7 @@ export function AdminQueue({
         <div className="card mt-[var(--space-m)] p-[var(--space-l)]">
           <span className="inline-flex h-12 w-12 items-center justify-center border border-line text-accent-text" aria-hidden="true"><Inbox size={24} /></span>
           <h3 className="display-md mt-[var(--space-m)]">Belum ada booking masuk.</h3>
-          <p className="lead mt-[var(--space-s)] max-w-[52ch]">Booking dari rider akan muncul otomatis di sini untuk Anda konfirmasi, pending, atau batalkan.</p>
+          <p className="lead mt-[var(--space-s)] max-w-[52ch]">Booking dari rider langsung berstatus Terkonfirmasi. Mulai pengerjaan saat rider check-in, atau batalkan sebelum dikerjakan.</p>
           <Link href={`/dealer?dealer=${dealerId}`} className="btn btn-secondary mt-[var(--space-m)]">Lihat peta dealer <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
       ) : filtered.length === 0 ? (

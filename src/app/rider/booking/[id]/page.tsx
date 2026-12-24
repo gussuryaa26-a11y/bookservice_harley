@@ -20,13 +20,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { RoleGate } from "@/components/role-gate";
+import { QrCheckinCard } from "@/components/qr-checkin-card";
 import { StatusBadge } from "@/components/status-badge";
 import { useToast } from "@/components/providers";
 import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, getTimeZoneLabel, isRiderBookingActive, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const STEPS = [
-  { status: "PENDING", label: "Menunggu konfirmasi" },
   { status: "CONFIRMED", label: "Terkonfirmasi" },
   { status: "IN_PROGRESS", label: "Sedang dikerjakan" },
   { status: "COMPLETED", label: "Selesai" },
@@ -129,7 +129,7 @@ function DetailContent() {
   }
 
   const current = booking.status;
-  const isPending = current === "PENDING";
+  const isConfirmed = current === "CONFIRMED";
   const isCancelled = current === "CANCELLED";
   const isCompleted = current === "COMPLETED";
   const isInProgress = current === "IN_PROGRESS";
@@ -178,43 +178,36 @@ function DetailContent() {
           <div className="flex flex-col gap-[var(--space-l)] lg:col-span-8">
             <section
               className={`border-l-[4px] p-[var(--space-m)] ${
-                isPending
-                  ? "border-accent bg-[color:var(--warning-bg)] text-[color:var(--warning-text)]"
-                  : isCancelled
-                    ? "border-[color:var(--danger)] bg-[color:var(--danger-bg)] text-[color:var(--danger-text)]"
-                    : isCompleted
-                      ? "border-[color:var(--success)] bg-[color:var(--success-bg)] text-[color:var(--success)]"
-                      : isInProgress
-                        ? "border-accent bg-[color:var(--warning-bg)] text-[color:var(--warning-text)]"
-                        : "border-accent bg-surface text-ink"
+                isCancelled
+                  ? "border-[color:var(--danger)] bg-[color:var(--danger-bg)] text-[color:var(--danger-text)]"
+                  : isCompleted
+                    ? "border-[color:var(--success)] bg-[color:var(--success-bg)] text-[color:var(--success)]"
+                    : isInProgress
+                      ? "border-accent bg-[color:var(--warning-bg)] text-[color:var(--warning-text)]"
+                      : "border-accent bg-surface text-ink"
               }`}
               aria-live="polite"
             >
               <p className="text-[length:var(--step--2)] font-bold uppercase tracking-[0.12em] opacity-80">Status saat ini</p>
               <h2 className="mt-[var(--space-2xs)] font-display text-[length:var(--step-4)] font-extrabold uppercase leading-none">{STATUS_LABELS[current]}</h2>
               <p className="mt-[var(--space-xs)] max-w-[64ch] text-[length:var(--step-0)] leading-relaxed">
-                {isPending
-                  ? booking.statusReason || "Slot Anda sudah dipesan. Admin dealer akan memeriksa ketersediaan suku cadang, lalu memilih konfirmasi, tetap pending, atau membatalkan booking."
-                  : isCancelled
-                    ? `Booking dibatalkan${cancelledAt ? ` pada ${cancelledAt}` : ""}. Alasan: ${booking.statusReason || "tidak disebutkan."}`
-                    : isInProgress
-                      ? `Motor Anda sedang dikerjakan di dealer${startedAt ? ` sejak ${startedAt}` : ""}. Status akan berubah menjadi Selesai setelah pengerjaan tuntas.`
-                      : isCompleted
-                        ? `Pengerjaan servis telah selesai${completedAt ? ` pada ${completedAt}` : ""}. Silakan selesaikan administrasi dan ambil motor di dealer.`
-                        : `${STATUS_HINTS[current]}${confirmedAt ? ` Dikonfirmasi pada ${confirmedAt}.` : ""}`}
+                {isCancelled
+                  ? `Booking dibatalkan${cancelledAt ? ` pada ${cancelledAt}` : ""}. Alasan: ${booking.statusReason || "tidak disebutkan."}`
+                  : isInProgress
+                    ? `Motor Anda sedang dikerjakan di dealer${startedAt ? ` sejak ${startedAt}` : ""}. Status akan berubah menjadi Selesai setelah pengerjaan tuntas.`
+                    : isCompleted
+                      ? `Pengerjaan servis telah selesai${completedAt ? ` pada ${completedAt}` : ""}. Silakan selesaikan administrasi dan ambil motor di dealer.`
+                      : `${STATUS_HINTS[current]}${confirmedAt ? ` Dikonfirmasi pada ${confirmedAt}.` : ""}`}
               </p>
-              {isPending && (
-                <p className="mt-[var(--space-xs)] text-[length:var(--step--1)] leading-relaxed opacity-90">
-                  Anda tidak perlu melakukan apa pun. Dealer akan memperbarui status; halaman ini otomatis memuat ulang.
-                </p>
-              )}
             </section>
+
+            {isConfirmed && <QrCheckinCard booking={booking} />}
 
             {!isCancelled && (
               <section className="card p-[var(--space-m)] sm:p-[var(--space-l)]" aria-labelledby="tahap-heading">
                 <p className="eyebrow">Status pengerjaan</p>
                 <h2 id="tahap-heading" className="display-md mt-[var(--space-2xs)]">Tahapan booking</h2>
-                <ol className="mt-[var(--space-l)] grid gap-0 sm:grid-cols-4">
+                <ol className="mt-[var(--space-l)] grid gap-0 sm:grid-cols-3">
                   {STEPS.map((step, index) => {
                     const done = index < currentStep || (isCompleted && index === STEPS.length - 1);
                     const active = index === currentStep && !isCompleted;
@@ -235,7 +228,7 @@ function DetailContent() {
                 </ol>
                 <p className="mt-[var(--space-m)] flex items-start gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
                   <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  Status <strong className="font-semibold text-ink-2">Sedang dikerjakan</strong> diatur dealer saat Anda tiba dan motor diambil untuk dikerjakan. Pemeriksaan, biaya tambahan, dan persetujuan dibicarakan langsung dengan mekanik di dealer.
+                  Status <strong className="font-semibold text-ink-2">Sedang dikerjakan</strong> aktif otomatis setelah Admin Dealer memindai QR check-in Anda saat tiba di dealer. Pemeriksaan dan rincian biaya dibicarakan langsung dengan mekanik.
                 </p>
               </section>
             )}

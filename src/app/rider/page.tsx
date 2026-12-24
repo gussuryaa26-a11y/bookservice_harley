@@ -23,9 +23,8 @@ import { getMotorcycleImage } from "@/lib/motorcycle-images";
 import type { BookingApiItem, MotorcycleSummary } from "@/lib/types";
 
 const ACTIVE_PRIORITY: Record<string, number> = {
-  PENDING: 0,
-  IN_PROGRESS: 1,
-  CONFIRMED: 2,
+  IN_PROGRESS: 0,
+  CONFIRMED: 1,
 };
 
 function RiderSkeleton() {
@@ -92,7 +91,7 @@ function RiderHome() {
         }),
     [bookings],
   );
-  const pendingCount = bookings.filter((b) => b.status === "PENDING").length;
+  const confirmedCount = bookings.filter((b) => b.status === "CONFIRMED").length;
   const inProgressCount = bookings.filter((b) => b.status === "IN_PROGRESS").length;
   const lastName = riderName.split(" ")[0] || "Rider";
   const isNewUser = motorcycles.length === 0 && bookings.length === 0;
@@ -152,7 +151,7 @@ function RiderHome() {
               {[
                 { label: "Motor di garasi", value: motorcycles.length, sub: "unit terdaftar", icon: Bike, href: "/garasi" },
                 { label: "Booking aktif", value: activeBookings.length, sub: "akan datang / berjalan", icon: CalendarCheck, href: "/rider/booking" },
-                { label: "Menunggu konfirmasi", value: pendingCount, sub: "keputusan dealer", icon: Clock, href: "/rider/booking" },
+                { label: "Terkonfirmasi", value: confirmedCount, sub: "siap check-in QR", icon: Clock, href: "/rider/booking" },
                 { label: "Sedang dikerjakan", value: inProgressCount, sub: "motor di dealer", icon: Wrench, href: "/rider/booking" },
               ].map((item) => {
                 const Icon = item.icon;
@@ -188,7 +187,7 @@ function RiderHome() {
                     <CheckCircle2 size={26} className="mt-0.5 shrink-0 text-[color:var(--success)]" aria-hidden="true" />
                     <div>
                       <h3 className="font-display text-[length:var(--step-2)] font-bold uppercase">Tidak ada booking aktif</h3>
-                      <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">Semua booking Anda sudah selesai atau dibatalkan. Buat booking baru saat motor perlu diservis.</p>
+                      <p className="mt-[var(--space-2xs)] max-w-[52ch] text-ink-2">Tidak ada booking yang akan datang atau sedang dikerjakan. Buat booking baru saat motor perlu diservis.</p>
                     </div>
                   </div>
                   <Link href="/booking" className="btn btn-primary shrink-0"><Plus size={17} aria-hidden="true" /> Booking servis</Link>

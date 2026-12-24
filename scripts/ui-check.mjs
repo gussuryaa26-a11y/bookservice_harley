@@ -16,8 +16,9 @@ const executablePath =
 
 const browser = await chromium.launch({ executablePath, headless: true });
 
-// Fixture uji UI: seed bersih tidak berisi booking; buat 1 booking PENDING untuk menguji antrean & detail admin.
-async function createPendingBookingFixture() {
+// Fixture uji UI: seed bersih tidak berisi booking; buat 1 booking (otomatis CONFIRMED) untuk menguji antrean, QR, & detail admin.
+let fixtureBookingCode = "";
+async function createConfirmedBookingFixture() {
   try {
     const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     const [y, m, d] = todayKey.split("-").map(Number);
@@ -37,7 +38,7 @@ async function createPendingBookingFixture() {
     const motos = await motosRes.json();
     const moto = motos.motorcycles?.find((item) => item.activeBookings === 0);
     if (!moto) return;
-    await fetch(`${BASE}/api/bookings`, {
+    const bookingRes = await fetch(`${BASE}/api/bookings`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
       body: JSON.stringify({
@@ -49,11 +50,15 @@ async function createPendingBookingFixture() {
         notes: "Fixture uji UI antrean admin.",
       }),
     });
+    if (bookingRes.ok) {
+      const data = await bookingRes.json();
+      fixtureBookingCode = data?.booking?.code ?? "";
+    }
   } catch {
     // Bila fixture gagal dibuat, UI check tetap berjalan terhadap data yang ada.
   }
 }
-await createPendingBookingFixture();
+await createConfirmedBookingFixture();
 
 const issues = [];
 const results = [];
@@ -346,6 +351,16 @@ await run("Peta Dealer: daftar dealer menjadi carousel horizontal dengan panah &
   await page.getByText("1 / 6", { exact: true }).waitFor({ timeout: 12000 });
 });
 
+await run("Detail booking rider CONFIRMED menampilkan QR check-in", async () => {
+  await page.locator("#app-sidebar").getByRole("link", { name: "Booking Saya", exact: true }).click();
+  await page.waitForURL("**/rider/booking");
+  await page.getByRole("link", { name: /lihat detail/i }).first().click();
+  await page.waitForURL(/\/rider\/booking\//);
+  await page.locator('img[alt^="QR check-in booking"]').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  await shot(page, "sys-rider-booking-qr.png");
+});
+
 await run("Logout Raka → login akun demo kedua (Dimas) → /rider", async () => {
   await page.getByRole("button", { name: /keluar dari sistem/i }).click();
   await page.waitForURL("**/masuk");
@@ -371,27 +386,28 @@ await run("Logout Dimas → login admin (Indomobil, PIN 1234) → /admin", async
   await shot(page, "sys-admin-overview.png", true);
 });
 
-await run("Sidebar admin → Antrean Booking + filter status Pending", async () => {
+await run("Sidebar admin → Antrean Booking + filter status Terkonfirmasi", async () => {
   await page.locator("#app-sidebar").getByRole("link", { name: "Antrean Booking", exact: true }).click();
   await page.waitForURL("**/admin/antrean");
   await page.getByRole("heading", { name: /antrean booking/i }).first().waitFor();
   const sidebarText = await page.locator("#app-sidebar").innerText();
   if (/stok suku cadang/i.test(sidebarText)) throw new Error("Menu stok masih tampil di sidebar admin");
-  await page.getByRole("button", { name: /menunggu konfirmasi/i }).click();
-  await page.waitForURL(/status=PENDING/);
+  await page.getByRole("button", { name: /terkonfirmasi/i }).click();
+  await page.waitForURL(/status=CONFIRMED/);
   await page.waitForTimeout(500);
   await shot(page, "sys-admin-queue.png");
 });
 
-await run("Admin buka detail booking Pending: opsi Konfirmasi / Pending / Batalkan tersedia", async () => {
+await run("Admin buka detail booking Terkonfirmasi: Mulai dikerjakan / Batalkan tersedia", async () => {
   await page.getByRole("link", { name: /kelola/i }).first().click();
   await page.waitForURL(/\/admin\/order\//);
-  await page.getByRole("button", { name: /konfirmasi booking/i }).waitFor();
+  await page.getByRole("button", { name: /mulai dikerjakan/i }).waitFor();
   await page.getByRole("button", { name: /batalkan booking/i }).waitFor();
-  await page.getByRole("button", { name: /simpan alasan pending/i }).waitFor();
+  if ((await page.getByRole("button", { name: /konfirmasi booking/i }).count()) !== 0) throw new Error("Tombol konfirmasi booking seharusnya sudah dihapus");
+  if ((await page.getByRole("button", { name: /alasan pending/i }).count()) !== 0) throw new Error("Tombol pending seharusnya sudah dihapus");
 
   // Refresh: draf alasan admin harus dipulihkan.
-  const draftReason = "Menunggu konfirmasi ketersediaan kampas rem dari pemasok.";
+  const draftReason = "Suku cadang kampas rem sedang tidak tersedia di dealer.";
   await page.fill("#decision-reason", draftReason);
   await page.waitForTimeout(600);
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -402,6 +418,21 @@ await run("Admin buka detail booking Pending: opsi Konfirmasi / Pending / Batalk
   if (/stok part|cabang alternatif|aging wip/i.test(bodyText)) throw new Error("Konten stok lama masih tampil di detail booking");
   await page.waitForTimeout(500);
   await shot(page, "sys-admin-order.png", true);
+});
+
+await run("Admin check-in QR via kode booking → status Sedang dikerjakan", async () => {
+  if (!fixtureBookingCode) throw new Error("Fixture booking code tidak tersedia");
+  await page.locator("#app-sidebar").getByRole("link", { name: "Ringkasan Dealer", exact: true }).click();
+  await page.waitForURL("**/admin");
+  await page.getByRole("button", { name: /scan qr check-in/i }).click();
+  await page.getByRole("heading", { name: /scan qr check-in/i }).waitFor();
+  await page.fill("#checkin-manual-code", fixtureBookingCode);
+  await page.getByRole("dialog").getByRole("button", { name: /^Check-in$/i }).click();
+  await page.waitForURL(/\/admin\/order\//);
+  await page.getByRole("button", { name: /selesaikan servis/i }).waitFor({ timeout: 10000 });
+  const body = await page.locator("body").innerText();
+  if (!/Sedang dikerjakan/i.test(body)) throw new Error("Status booking tidak berubah menjadi Sedang dikerjakan setelah check-in");
+  await shot(page, "sys-admin-order-in-progress.png", true);
 });
 
 await context.close();

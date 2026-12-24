@@ -5,7 +5,7 @@ import { BookingClient } from "./booking-client";
 export const metadata: Metadata = {
   title: "Booking Servis",
   description:
-    "Pilih motor, dealer resmi, paket servis, dan slot kedatangan. Booking dikirim ke Admin Dealer untuk dikonfirmasi, dipending, atau dibatalkan.",
+    "Pilih motor, dealer resmi, paket servis, dan slot kedatangan. Booking langsung terkonfirmasi dengan QR check-in untuk verifikasi saat tiba di dealer.",
 };
 
 export default function BookingPage() {

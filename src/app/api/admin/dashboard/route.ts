@@ -39,7 +39,6 @@ export async function GET(request: Request) {
   });
 
   const activeToday = bookings.filter((b) => b.date === today && ACTIVE_SLOT_STATUSES.includes(b.status));
-  const pendingBookings = bookings.filter((b) => b.status === "PENDING");
 
   const todayWaves = getWaveSlotsForDate(dealer.hoursJson, today);
   const waveCounts = new Map<string, number>();
@@ -82,8 +81,6 @@ export async function GET(request: Request) {
         remainingSlotsNow,
         totalSlotsToday,
         remainingSlotsToday,
-        pendingConfirmation: pendingBookings.length,
-        pendingToday: pendingBookings.filter((b) => b.date === today).length,
         confirmedToday: bookings.filter((b) => b.date === today && b.status === "CONFIRMED").length,
         inProgress: bookings.filter((b) => b.status === "IN_PROGRESS").length,
         completed: bookings.filter((b) => b.status === "COMPLETED").length,

@@ -1,6 +1,6 @@
 # H-D Service Hub Indonesia — Sistem Booking Servis Online
 
-Sistem informasi layanan servis Harley-Davidson di **6 dealer resmi di Indonesia**. Fokus sistem hanya **booking servis online**: login rider, kelola garasi VIN, pilih dealer lewat peta, pilih layanan & jadwal, lalu Admin Dealer memutuskan **Konfirmasi / Pending / Batalkan** dan memperbarui status pengerjaan umum **Sedang dikerjakan → Selesai**.
+Sistem informasi layanan servis Harley-Davidson di **6 dealer resmi di Indonesia**. Fokus sistem hanya **booking servis online**: login rider, kelola garasi VIN, pilih dealer lewat peta, pilih layanan & jadwal. Booking baru **langsung Terkonfirmasi** dan mendapat **QRIS Check-in** (QR verifikasi kedatangan, bukan pembayaran). Saat rider tiba, Admin Dealer memindai QR untuk langsung memindahkan booking ke **Sedang dikerjakan**, lalu **Selesai** setelah pengerjaan tuntas.
 
 Sistem ini **tidak** memiliki persetujuan pengguna, estimasi biaya tambahan, catatan teknisi, work order detail, cek stok part otomatis, dashboard stok, atau penelusuran riwayat servis lintas cabang. Pemeriksaan motor, rincian biaya, dan persetujuan dilakukan langsung saat rider bertemu mekanik di dealer.
 
@@ -9,34 +9,33 @@ Sistem ini **tidak** memiliki persetujuan pengguna, estimasi biaya tambahan, cat
 ## 1. Alur booking & status
 
 ```text
-Rider submit booking → PENDING (Menunggu konfirmasi dealer; slot langsung dipesan)
-Admin Dealer memilih:
-   ├── CONFIRMED      → siap dikerjakan pada slot yang sudah dipesan
-   ├── PENDING        → ditahan, alasan opsional; slot TETAP dipesan untuk rider
-   └── CANCELLED      → final, alasan wajib, slot dilepas
-
-CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) → COMPLETED (Selesai)
+Rider submit booking → CONFIRMED (otomatis; slot terkunci + QRIS Check-in dibuat)
+Admin Dealer memindai QR check-in saat rider tiba:
+   └── CONFIRMED → IN_PROGRESS (Sedang dikerjakan)
+Admin Dealer dapat membatalkan sebelum dikerjakan:
+   └── CONFIRMED → CANCELLED (alasan wajib, slot dilepas)
+IN_PROGRESS → COMPLETED (Selesai)
 ```
 
 | Status | Label | Memakai slot? | Aksi Admin |
 |---|---|---|---|
-| `PENDING` | Menunggu konfirmasi | Ya | Konfirmasi booking · Simpan alasan pending · Batalkan booking |
-| `CONFIRMED` | Terkonfirmasi | Ya | Mulai dikerjakan · Tetapkan pending · Batalkan booking |
+| `CONFIRMED` | Terkonfirmasi | Ya | Scan QR check-in / Mulai dikerjakan · Batalkan booking |
 | `IN_PROGRESS` | Sedang dikerjakan | Ya | Selesaikan servis |
 | `COMPLETED` | Selesai | Tidak | Final |
 | `CANCELLED` | Dibatalkan | Tidak | Final (alasan wajib) |
 
+**QRIS Check-in:** setiap booking `CONFIRMED` memiliki `checkinToken` acak unik dan menampilkan QR (`HDCHK1:<kode booking>:<token>`) di layar sukses booking dan detail booking rider. Admin Dealer memindai QR lewat tombol **Scan QR Check-in** di dashboard/antrean (kamera, unggah foto QR, atau input kode booking manual). QR memindahkan `CONFIRMED → IN_PROGRESS` secara atomik lalu mengarahkan admin ke detail booking. QR bukan pembayaran — tidak ada nominal yang ditagihkan.
+
 - **Gelombang jam mulai tetap:** `09:00, 11:00, 13:00, 15:00, 17:00`. Gelombang hanya tampil jika jam mulai berada dalam jam buka dealer (`mulai >= buka` dan `mulai < tutup`). Dealer tutup 17:00 tidak memiliki gelombang 17:00; dealer tutup 18:00 memilikinya.
-- **Kuota per gelombang:** setiap gelombang punya kuota `slotCapacity` (saat ini **4 slot untuk semua dealer**, disimpan per dealer agar mudah disesuaikan nanti). Booking aktif (`PENDING`, `CONFIRMED`, `IN_PROGRESS`) memakai kuota gelombangnya masing-masing; `CANCELLED`/`COMPLETED` tidak. Jika kuota gelombang penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
+- **Kuota per gelombang:** setiap gelombang punya kuota `slotCapacity` (saat ini **4 slot untuk semua dealer**, disimpan per dealer agar mudah disesuaikan nanti). Booking aktif (`CONFIRMED`, `IN_PROGRESS`) memakai kuota gelombangnya masing-masing; `CANCELLED`/`COMPLETED` tidak. Jika kuota gelombang penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
 - **Durasi layanan hanya estimasi informasi** (Diagnosa 60 mnt, Servis Rem/Ganti Ban 90 mnt, Servis Berkala 120 mnt, Stage 1 180 mnt); kapasitas tidak dihitung dengan overlap durasi.
 - Kuota tiap gelombang terpisah: gelombang 09:00 penuh tidak mengurangi kuota gelombang 11:00.
 - **Zona waktu Indonesia per dealer:** setiap dealer punya `timezone` — `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), atau `Asia/Jayapura` (WIT). Dealer Jawa memakai WIB, Sarana Bali memakai WITA. Cutoff realtime, "hari ini", jam buka, gelombang yang tampil, KPI admin, dan label zona (`WIB`/`WITA`/`WIT`) dihitung/ditampilkan sesuai zona waktu dealer masing-masing. Header workspace menampilkan jam zona dealer untuk admin dan zona provinsi area rumah untuk rider.
 - **Cutoff realtime tanpa toleransi:** untuk tanggal hari ini menurut zona waktu dealer, gelombang hanya tampil & bisa dibooking bila `jam mulai > jam sekarang` waktu setempat. Jika semua gelombang hari ini sudah lewat, rider memilih tanggal berikutnya. Admin tetap melihat seluruh gelombang hari ini untuk laporan.
-- **Satu motor hanya boleh punya satu booking servis aktif** (`PENDING`, `CONFIRMED`, atau `IN_PROGRESS`) pada satu waktu — lintas tanggal dan lintas gelombang. Booking baru untuk motor yang sama ditolak `409` sampai booking aktifnya `COMPLETED` (servis selesai) atau `CANCELLED` (dibatalkan).
-- `PENDING → CONFIRMED` tidak mengecek kapasitas ulang karena kuota gelombang sudah dipesan sejak PENDING.
-- `CONFIRMED → PENDING` tidak melepas slot; `CANCELLED` melepas slot.
+- **Satu motor hanya boleh punya satu booking servis aktif** (`CONFIRMED` atau `IN_PROGRESS`) pada satu waktu — lintas tanggal dan lintas gelombang. Booking baru untuk motor yang sama ditolak `409` sampai booking aktifnya `COMPLETED` (servis selesai) atau `CANCELLED` (dibatalkan).
+- `CANCELLED` hanya dari `CONFIRMED` (sebelum dikerjakan) dan wajib alasan; melepas slot.
 - Setelah `IN_PROGRESS`, satu-satunya aksi adalah **Selesaikan servis**.
-- Booking rider: tab **Aktif** berisi `PENDING`, `IN_PROGRESS`, dan `CONFIRMED` dengan tanggal ≥ hari ini; tab **Riwayat** berisi `COMPLETED`, `CANCELLED`, dan `CONFIRMED` yang tanggalnya sudah lewat.
+- Booking rider: tab **Aktif** berisi `IN_PROGRESS` serta `CONFIRMED` dengan tanggal ≥ hari ini; tab **Riwayat** berisi `COMPLETED`, `CANCELLED`, dan `CONFIRMED` yang tanggalnya sudah lewat.
 - Harga paket ditampilkan sebagai **estimasi informasi**, bukan tagihan final.
 
 ---
@@ -57,8 +56,8 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - **Booking Servis** (`/booking`) — wizard 3 langkah:
   1. Pilih motor & dealer di **peta interaktif** (atau daftar di bawah peta). Peta otomatis zoom ke kota tempat tinggal rider; rekomendasi **per pulau** (hanya dealer satu pulau, maks. 3 terdekat ditandai ★); dealer luar pulau tampil di bawah pemisah “Di luar Pulau … · bukan rekomendasi”.
   2. Pilih paket servis (harga paket tetap), tanggal, dan gelombang jam mulai (09:00/11:00/13:00/15:00/17:00 sesuai jam buka dealer; maks. 4 slot per gelombang).
-  3. Periksa ringkasan lalu kirim booking → status `PENDING`.
-- **Booking Saya** (`/rider/booking`) — tab **Aktif** dan **Riwayat**; detail booking menampilkan status umum (Menunggu konfirmasi → Terkonfirmasi → Sedang dikerjakan → Selesai), alasan pending/pembatalan, ringkasan, dan kontak dealer. Tanpa linimasa work order, catatan teknisi, atau persetujuan.
+  3. Periksa ringkasan lalu kirim booking → status langsung `CONFIRMED` + QRIS Check-in tampil di layar sukses.
+- **Booking Saya** (`/rider/booking`) — tab **Aktif** dan **Riwayat**; detail booking `CONFIRMED` menampilkan kartu **QRIS Check-in** (QR, kode booking, unduh QR). Setelah admin scan QR, status berubah menjadi Sedang dikerjakan dan QR hilang. Alasan pembatalan ditampilkan bila dibatalkan.
 
 ### Draf isian (refresh-safe)
 - Isian formulir yang sedang dikerjakan **tidak hilang saat halaman di-refresh**: wizard `/booking` (langkah, motor, dealer, layanan, tanggal, gelombang, catatan), form `/garasi` (tambah/edit motor), alasan di `/admin/order/:id`, serta field non-sensitif di `/masuk`.
@@ -68,9 +67,9 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - Saat draf wizard booking dipulihkan, motor/dealer/layanan/tanggal divalidasi ulang dan gelombang yang sudah lewat/penuh dikosongkan.
 
 ### Dashboard Admin Dealer
-- **Ringkasan Dealer** (`/admin`) — KPI: total booking masuk, **slot gelombang saat ini** / `slotCapacity`, **sisa slot hari ini**, perlu konfirmasi dealer, sedang dikerjakan; bagian **Ketersediaan slot 7 hari ke depan** (per tanggal: booking aktif, total & sisa slot harian, komposisi Pending/Terkonfirmasi/Dikerjakan, dan pemakaian tiap gelombang `09 2/4`, dst.); daftar **Perlu Tindakan**; distribusi 5 status; akses cepat; info dealer.
+- **Ringkasan Dealer** (`/admin`) — tombol **Scan QR Check-in**; KPI: total booking masuk, **slot gelombang saat ini** / `slotCapacity`, **sisa slot hari ini**, **terkonfirmasi hari ini**, sedang dikerjakan; bagian **Ketersediaan slot 7 hari ke depan** (per tanggal: booking aktif, total & sisa slot harian, komposisi Terkonfirmasi/Dikerjakan, dan pemakaian tiap gelombang `09 2/4`, dst.); daftar **Perlu Tindakan**; distribusi 4 status; akses cepat; info dealer.
 - **Antrean Booking** (`/admin/antrean`) — tabel/kartu semua booking, filter 5 status + pencarian tersimpan di URL.
-- **Detail Booking** (`/admin/order/:id`) — info pelanggan/motor, ringkasan harga paket, dan panel aksi sesuai status (Konfirmasi / Pending / Batalkan / Mulai dikerjakan / Selesaikan).
+- **Detail Booking** (`/admin/order/:id`) — info pelanggan/motor, ringkasan harga paket, dan panel aksi sesuai status (`CONFIRMED`: Mulai dikerjakan / Batalkan dengan alasan; `IN_PROGRESS`: Selesaikan servis). Check-in QR langsung mengubah status menjadi Sedang dikerjakan dan membuka halaman ini.
 - **Peta Dealer** (`/dealer`) — daftar dealer di samping peta berupa **carousel horizontal 1 kartu** dengan tombol panah kiri/kanan, indikator posisi, dots, swipe sentuh, dan navigasi keyboard; kartu aktif tersinkron dengan pin peta yang dipilih dan filter pencarian mereset posisi carousel.
 
 ### Tema
@@ -146,9 +145,10 @@ Database lokal memakai **SQLite via Prisma**; skema siap dipindah ke **Supabase 
 | `POST /api/motorcycles/lookup` | Lookup VIN/plat tanpa riwayat (butuh sesi rider) |
 | `GET/POST /api/motorcycles` · `PATCH/DELETE /api/motorcycles/:id` | Kelola motor milik rider yang sedang masuk |
 | `GET /api/bookings` | Booking rider (cookie) atau `?dealerId=` untuk admin |
-| `POST /api/bookings` | Buat booking baru → `PENDING` |
+| `POST /api/bookings` | Buat booking baru → langsung `CONFIRMED` + `checkinToken` QR |
 | `GET /api/bookings/:id` | Detail booking (pemilik atau admin dealer terkait) |
-| `PATCH /api/bookings/:id` | Admin: `{ status, reason? }` — Confirmed/Pending/Cancelled/In Progress/Completed |
+| `PATCH /api/bookings/:id` | Admin: `{ status, reason? }` — In Progress / Completed / Cancelled (sebelum dikerjakan; alasan wajib) |
+| `POST /api/admin/check-in` | Admin scan QR (`qr`) atau kode booking (`code`) → `CONFIRMED → IN_PROGRESS` atomik |
 | `POST /api/admin/verify` · `GET /api/admin/dashboard?dealerId=` | Verifikasi PIN + KPI & antrean dealer |
 
 Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/parts*`, `/api/admin/stock`, `/api/bookings/:id/approval`, `/api/work-orders/*`, halaman `/admin/stok`, `/garasi/[id]`.
@@ -158,11 +158,11 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 ## 7. Aturan bisnis
 
 - **BR-01, BR-02 (tanpa riwayat), BR-03, BR-04** tetap berlaku.
-- **BR-05** kapasitas slot: booking aktif pemakai slot = `PENDING`, `CONFIRMED`, `IN_PROGRESS`; dihitung per gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00 dalam jam buka), kuota per gelombang = `slotCapacity` (4 untuk semua dealer).
+- **BR-05** kapasitas slot: booking aktif pemakai slot = `CONFIRMED`, `IN_PROGRESS`; dihitung per gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00 dalam jam buka), kuota per gelombang = `slotCapacity` (4 untuk semua dealer).
 - **BR-06** anti double-booking: dicek saat booking dibuat (gelombang penuh → `409`) dan **satu motor tidak boleh punya lebih dari satu booking aktif lintas tanggal/gelombang**; `COMPLETED`/`CANCELLED` membebaskan motor.
-- **BR-07, BR-08** (stok bebas, reservasi, transfer/inden) tidak berlaku — ketersediaan suku cadang menjadi keputusan manual Admin (Pending/Cancel).
-- **BR-09** disederhanakan: satu-satunya urutan status pengerjaan adalah `CONFIRMED → IN_PROGRESS → COMPLETED`; `IN_PROGRESS` hanya dari `CONFIRMED`, `COMPLETED` hanya dari `IN_PROGRESS`.
-- Scoping admin per dealer & alasan pending/pembatalan wajib untuk cancel tetap diterapkan.
+- **BR-07, BR-08** (stok bebas, reservasi, transfer/inden) tidak berlaku — ketersediaan suku cadang menjadi keputusan manual Admin (Cancel bila tidak tersedia).
+- **BR-09** disederhanakan: urutan status `CONFIRMED → IN_PROGRESS → COMPLETED`; `IN_PROGRESS` hanya dari `CONFIRMED` (via scan QR check-in atau tombol manual), `COMPLETED` hanya dari `IN_PROGRESS`.
+- Scoping admin per dealer & alasan pembatalan wajib untuk cancel tetap diterapkan.
 
 ---
 

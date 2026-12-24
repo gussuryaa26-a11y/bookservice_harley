@@ -4,7 +4,7 @@ import { AdminQueueClient } from "./antrean-client";
 
 export const metadata: Metadata = {
   title: "Antrean Booking",
-  description: "Kelola antrean booking dealer: konfirmasi, pending, batalkan, mulai dikerjakan, atau tandai selesai.",
+  description: "Kelola antrean booking dealer: scan QR check-in untuk mulai mengerjakan, batalkan sebelum dikerjakan, atau tandai selesai.",
 };
 
 export default function AdminQueuePage() {

@@ -67,7 +67,7 @@ function OrderContent() {
     booking && dealerId ? `admin:${dealerId}:order:${booking.id}:reason` : null,
     reasonDraft,
     {
-      enabled: Boolean(booking && ["PENDING", "CONFIRMED"].includes(booking.status)),
+      enabled: Boolean(booking && booking.status === "CONFIRMED"),
       onRestore: (draft) => {
         if (typeof draft?.reason === "string") {
           setReason(draft.reason);
@@ -131,10 +131,10 @@ function OrderContent() {
     return true;
   };
 
-  const decide = async (target: "CONFIRMED" | "PENDING" | "CANCELLED") => {
+  const cancelBooking = async (target: "CANCELLED") => {
     if (!booking) return;
     const cleanReason = reason.trim();
-    if (target === "CANCELLED" && cleanReason.length < 3) {
+    if (cleanReason.length < 3) {
       setReasonError("Alasan pembatalan wajib diisi (minimal 3 karakter).");
       document.getElementById("decision-reason")?.focus();
       return;
@@ -142,21 +142,15 @@ function OrderContent() {
     setReasonError("");
     setActionBusy(target);
     try {
-      const ok = await patchBooking({ status: target, reason: target === "CONFIRMED" ? undefined : cleanReason || undefined });
+      const ok = await patchBooking({ status: target, reason: cleanReason });
       if (!ok) return;
       cancelDialogRef.current?.close();
       clearReasonDraft();
       setReason("");
-      if (target === "CONFIRMED") {
-        toast("Booking dikonfirmasi. Slot sudah dipesan untuk rider.", "success");
-      } else if (target === "PENDING") {
-        toast(booking.status === "PENDING" ? "Alasan pending diperbarui." : "Booking ditetapkan Pending. Slot tetap dipesan untuk rider.", "success");
-      } else {
-        toast("Booking dibatalkan. Rider dapat melihat alasannya.", "success");
-      }
+      toast("Booking dibatalkan. Rider dapat melihat alasannya.", "success");
       await load(true);
     } catch {
-      toast("Server tidak dapat dihubungi. Keputusan belum tersimpan — silakan coba lagi.", "error");
+      toast("Server tidak dapat dihubungi. Pembatalan belum tersimpan — silakan coba lagi.", "error");
     } finally {
       setActionBusy(null);
     }
@@ -239,18 +233,16 @@ function OrderContent() {
   }
 
   const current = booking.status;
-  const isPending = current === "PENDING";
   const isConfirmed = current === "CONFIRMED";
   const isInProgress = current === "IN_PROGRESS";
   const isCompleted = current === "COMPLETED";
   const isCancelled = current === "CANCELLED";
-  const canCancel = isPending || isConfirmed;
   const zoneLabel = getTimeZoneLabel(booking.dealer.timezone);
   const confirmedAt = booking.confirmedAt ? formatDateTime(booking.confirmedAt, true, booking.dealer.timezone) : null;
   const startedAt = booking.startedAt ? formatDateTime(booking.startedAt, true, booking.dealer.timezone) : null;
   const completedAt = booking.completedAt ? formatDateTime(booking.completedAt, true, booking.dealer.timezone) : null;
   const cancelledAt = booking.cancelledAt ? formatDateTime(booking.cancelledAt, true, booking.dealer.timezone) : null;
-  const heading = isCompleted ? "Servis selesai" : isCancelled ? "Booking dibatalkan" : isInProgress ? "Sedang dikerjakan" : isConfirmed ? "Booking terkonfirmasi" : "Tindak lanjut booking";
+  const heading = isCompleted ? "Servis selesai" : isCancelled ? "Booking dibatalkan" : isInProgress ? "Sedang dikerjakan" : "Booking terkonfirmasi";
 
   return (
     <div className="border-b border-line bg-base">
@@ -346,9 +338,9 @@ function OrderContent() {
                   <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] p-[var(--space-s)] text-[color:var(--info-text)]">
                     <Clock size={21} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <p className="font-semibold">Booking terkonfirmasi. Slot sudah dipesan sejak booking dibuat.</p>
+                      <p className="font-semibold">Booking terkonfirmasi. Slot terkunci dan QR check-in sudah dibuat untuk rider.</p>
                       <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">
-                        {confirmedAt ? `Dikonfirmasi pada ${confirmedAt}. ` : ""}Saat rider tiba dan motor diambil untuk dikerjakan, tekan <strong>Mulai dikerjakan</strong> agar status rider ikut berubah.
+                        {confirmedAt ? `Terkonfirmasi pada ${confirmedAt}. ` : ""}Saat rider tiba, pindai QR check-in dari tombol <strong>Scan QR Check-in</strong> (dashboard/antrean) agar status langsung menjadi Sedang dikerjakan. Tombol manual di bawah tersedia sebagai fallback.
                       </p>
                     </div>
                   </div>
@@ -363,33 +355,19 @@ function OrderContent() {
                   </div>
                 )}
 
-                {(isPending || isConfirmed) && (
-                  <div className={`${isConfirmed ? "mt-[var(--space-l)] border-t border-line pt-[var(--space-l)]" : "mt-[var(--space-m)]"}`}>
-                    <h3 className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">{isPending ? "Keputusan dealer" : "Ubah atau batalkan booking"}</h3>
+                {isConfirmed && (
+                  <div className="mt-[var(--space-l)] border-t border-line pt-[var(--space-l)]">
+                    <h3 className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">Batalkan booking</h3>
                     <p className="mt-[var(--space-2xs)] max-w-[64ch] text-[length:var(--step--1)] leading-relaxed text-ink-2">
-                      {isPending
-                        ? "Periksa ketersediaan suku cadang. Konfirmasi menandai booking siap dikerjakan; Pending menahan booking dengan slot tetap dipesan; Batalkan jika layanan tidak dapat dipenuhi dan slot dilepas."
-                        : "Selama pengerjaan belum dimulai, booking masih dapat ditetapkan Pending (slot tetap dipesan) atau dibatalkan (slot dilepas). Alasan akan ditampilkan ke rider."}
+                      Selama pengerjaan belum dimulai, booking dapat dibatalkan dan slot dilepas. Alasan pembatalan wajib diisi dan akan ditampilkan ke rider.
                     </p>
                     <div className="field mt-[var(--space-m)]">
-                      <label htmlFor="decision-reason">Alasan pending / pembatalan <span className="optional">(wajib untuk pembatalan, opsional untuk pending)</span></label>
+                      <label htmlFor="decision-reason">Alasan pembatalan</label>
                       <textarea id="decision-reason" className="textarea" maxLength={500} placeholder="Contoh: Suku cadang rem belum tersedia di dealer; menunggu kiriman pemasok." value={reason} onChange={(event) => { setReason(event.target.value); if (reasonError) setReasonError(""); }} aria-invalid={reasonError ? "true" : undefined} aria-describedby={reasonError ? "decision-reason-error" : undefined} disabled={actionBusy !== null} />
                       {reasonError && <p id="decision-reason-error" className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {reasonError}</p>}
                     </div>
                     <div className="mt-[var(--space-m)] flex flex-wrap gap-[var(--space-xs)]">
-                      {isPending && (
-                        <button type="button" onClick={() => void decide("CONFIRMED")} disabled={actionBusy !== null} aria-busy={actionBusy === "CONFIRMED"} className="btn btn-primary">
-                          {actionBusy === "CONFIRMED" ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}
-                          {actionBusy === "CONFIRMED" ? "Memproses…" : "Konfirmasi booking"}
-                        </button>
-                      )}
-                      <button type="button" onClick={() => void decide("PENDING")} disabled={actionBusy !== null} aria-busy={actionBusy === "PENDING"} className="btn btn-secondary">
-                        {actionBusy === "PENDING" ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Clock size={17} aria-hidden="true" />}
-                        {actionBusy === "PENDING" ? "Memproses…" : isPending ? "Simpan alasan pending" : "Tetapkan pending"}
-                      </button>
-                      {canCancel && (
-                        <button type="button" onClick={requestCancel} disabled={actionBusy !== null} className="btn btn-danger"><XCircle size={17} aria-hidden="true" /> Batalkan booking</button>
-                      )}
+                      <button type="button" onClick={requestCancel} disabled={actionBusy !== null} className="btn btn-danger"><XCircle size={17} aria-hidden="true" /> Batalkan booking</button>
                     </div>
                   </div>
                 )}
@@ -475,7 +453,7 @@ function OrderContent() {
           <p className="mt-[var(--space-s)] border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-s)] text-[length:var(--step--1)] text-[color:var(--danger-text)]">{reason.trim()}</p>
           <div className="mt-[var(--space-l)] flex flex-col-reverse gap-[var(--space-xs)] sm:flex-row sm:justify-end">
             <button type="button" onClick={() => cancelDialogRef.current?.close()} className="btn btn-secondary" autoFocus disabled={actionBusy !== null}>Kembali, jangan batalkan</button>
-            <button type="button" onClick={() => void decide("CANCELLED")} className="btn btn-danger" disabled={actionBusy !== null} aria-busy={actionBusy === "CANCELLED"}>
+            <button type="button" onClick={() => void cancelBooking("CANCELLED")} className="btn btn-danger" disabled={actionBusy !== null} aria-busy={actionBusy === "CANCELLED"}>
               {actionBusy === "CANCELLED" ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
               {actionBusy === "CANCELLED" ? "Membatalkan…" : "Batalkan booking"}
             </button>

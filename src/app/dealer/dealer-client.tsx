@@ -480,7 +480,7 @@ export function DealerClient() {
               <p className="mt-[var(--space-xs)] flex items-start gap-1.5 text-[length:var(--step--1)] leading-snug text-ink-3">
                 <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                 Sisa slot dihitung per gelombang jam mulai (09:00, 11:00, 13:00, 15:00, 17:00 sesuai jam buka dealer). Booking
-                berstatus Pending, Terkonfirmasi, dan Sedang dikerjakan memakai kuota gelombangnya; Selesai dan Dibatalkan tidak.
+                berstatus Terkonfirmasi dan Sedang dikerjakan memakai kuota gelombangnya; Selesai dan Dibatalkan tidak.
               </p>
             </section>
 
