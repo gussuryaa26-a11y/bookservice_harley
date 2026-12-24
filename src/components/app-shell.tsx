@@ -168,7 +168,9 @@ export function AppShell({
       <div className="flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5">
         <Link href={isAdmin ? "/admin" : "/rider"} className="flex min-w-0 flex-col gap-1.5" aria-label="H-D Service Hub — buka workspace">
           <img src="/images/hd-logo-on-dark.svg" alt="Harley-Davidson" className="h-[14px] w-auto" />
-          <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.15em] text-white/45">Service Hub · Sistem Informasi</span>
+          {isAdmin && (
+            <span className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.15em] text-white/45">Service Hub · Sistem Informasi</span>
+          )}
         </Link>
         <button
           type="button"
