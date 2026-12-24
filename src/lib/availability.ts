@@ -123,6 +123,77 @@ export async function getDealerAvailability(
   };
 }
 
+export interface DealerAvailabilitySummary {
+  date: string;
+  totalWaves: number;
+  totalSlots: number;
+  activeBookings: number;
+  remainingSlots: number;
+  isClosed: boolean;
+  hours: [string, string] | null;
+}
+
+/**
+ * Ringkasan ketersediaan banyak dealer sekaligus (2 query total, bukan per dealer).
+ * Dipakai GET /api/dealers agar tidak terjadi N+1 query saat DB remote.
+ */
+export async function getDealerAvailabilitySummaries(
+  db: Db,
+  dealers: Array<{ id: string; timezone: string | null; hoursJson: string; slotCapacity: number }>,
+  dateProvided?: string,
+): Promise<Map<string, DealerAvailabilitySummary>> {
+  const dealerDate = new Map<string, string>();
+  for (const dealer of dealers) {
+    dealerDate.set(dealer.id, dateProvided || todayKeyInZone(dealer.timezone || "Asia/Jakarta"));
+  }
+  const uniqueDates = Array.from(new Set(dealerDate.values()));
+  const active = await db.booking.findMany({
+    where: {
+      dealerId: { in: dealers.map((d) => d.id) },
+      date: { in: uniqueDates },
+      status: { in: ACTIVE_SLOT_STATUSES },
+    },
+    select: { dealerId: true, date: true, timeSlot: true },
+  });
+  const counts = new Map<string, number>();
+  for (const b of active) {
+    const key = `${b.dealerId}|${b.date}|${b.timeSlot}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const summaries = new Map<string, DealerAvailabilitySummary>();
+  for (const dealer of dealers) {
+    const timezone = dealer.timezone || "Asia/Jakarta";
+    const date = dealerDate.get(dealer.id)!;
+    const dayHours = getDayHours(dealer.hoursJson, date);
+    const isClosed = !dayHours;
+    const isToday = date === todayKeyInZone(timezone);
+    const nowMinutes = nowInZone(timezone).minutes;
+    const waveTimes = isClosed
+      ? []
+      : getWaveSlotsForDate(dealer.hoursJson, date).filter((time) => !isToday || timeToMinutes(time) > nowMinutes);
+
+    let remainingSlots = 0;
+    let activeBookings = 0;
+    for (const time of waveTimes) {
+      const booked = counts.get(`${dealer.id}|${date}|${time}`) ?? 0;
+      activeBookings += booked;
+      remainingSlots += Math.max(0, dealer.slotCapacity - booked);
+    }
+
+    summaries.set(dealer.id, {
+      date,
+      totalWaves: waveTimes.length,
+      totalSlots: waveTimes.length * dealer.slotCapacity,
+      activeBookings,
+      remainingSlots,
+      isClosed,
+      hours: dayHours,
+    });
+  }
+  return summaries;
+}
+
 export interface AdminAvailabilityRange {
   from: string;
   days: number;

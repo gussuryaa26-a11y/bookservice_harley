@@ -9,6 +9,9 @@ import { getRiderSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
+// Transaksi interaktif bisa melewati timeout default Prisma (5 dtk) saat DB remote lambat.
+const TRANSACTION_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
+
 interface CreateBookingBody {
   motorcycleId?: string;
   dealerId?: string;
@@ -164,7 +167,7 @@ export async function POST(request: Request) {
       });
       const full = await getBookingDetail(tx, created.id);
       return { booking: full, status: "CONFIRMED" };
-    });
+    }, TRANSACTION_OPTIONS);
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

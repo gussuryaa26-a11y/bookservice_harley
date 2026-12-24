@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getDealerAvailability } from "@/lib/availability";
+import { getDealerAvailabilitySummaries } from "@/lib/availability";
 import {
   getTimeZoneLabel,
   isDealerOpenNow,
@@ -44,11 +44,11 @@ export async function GET(request: Request) {
     return true;
   });
 
+  const summaries = await getDealerAvailabilitySummaries(prisma, dealers, dateProvided ? date : undefined);
   const results = [];
   for (const dealer of dealers) {
     const dealerTimezone = dealer.timezone || "Asia/Jakarta";
-    const dealerDate = dateProvided ? date : todayKeyInZone(dealerTimezone);
-    const availability = await getDealerAvailability(prisma, dealer.id, dealerDate, serviceId);
+    const availability = summaries.get(dealer.id);
     if (!availability) continue;
     results.push({
       id: dealer.id,
@@ -68,7 +68,7 @@ export async function GET(request: Request) {
       hours: parseHours(dealer.hoursJson),
       hoursSummary: summarizeHours(dealer.hoursJson),
       workshopNote: dealer.workshopNote,
-      openNow: isDealerOpenNow(dealer.hoursJson, dealerTimezone, dealerDate),
+      openNow: isDealerOpenNow(dealer.hoursJson, dealerTimezone, availability.date),
       availability: {
         date: availability.date,
         totalSlots: availability.totalSlots,

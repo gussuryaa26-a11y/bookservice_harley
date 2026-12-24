@@ -105,6 +105,7 @@ function GarageContent() {
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const lookupSeqRef = useRef(0);
+  const autoLookupTimerRef = useRef<number | null>(null);
 
   const garageDraft: GarageDraft = useMemo(
     () => ({ editingId, form, phase }),
@@ -263,6 +264,11 @@ function GarageContent() {
       }
       return;
     }
+    // Verifikasi manual membatalkan auto-lookup VIN yang masih tertunda agar tidak menimpa hasil verifikasi.
+    if (!options?.auto && autoLookupTimerRef.current !== null) {
+      window.clearTimeout(autoLookupTimerRef.current);
+      autoLookupTimerRef.current = null;
+    }
     const seq = ++lookupSeqRef.current;
     setLookupBusy(true);
     if (!options?.auto) setLookup(null);
@@ -341,10 +347,16 @@ function GarageContent() {
       return next;
     });
 
-    const timer = window.setTimeout(() => {
+    autoLookupTimerRef.current = window.setTimeout(() => {
+      autoLookupTimerRef.current = null;
       void handleLookup({ vin, auto: true });
     }, 450);
-    return () => window.clearTimeout(timer);
+    return () => {
+      if (autoLookupTimerRef.current !== null) {
+        window.clearTimeout(autoLookupTimerRef.current);
+        autoLookupTimerRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.vin, editingId, originalVin]);
 

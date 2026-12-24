@@ -7,6 +7,9 @@ import { getRiderSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
+// Transaksi interaktif bisa melewati timeout default Prisma (5 dtk) saat DB remote lambat.
+const TRANSACTION_OPTIONS = { timeout: 15_000, maxWait: 10_000 };
+
 /** GET /api/bookings/:id — detail booking untuk pemilik (rider) atau admin dealer terkait. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -85,7 +88,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           data: { status: "CANCELLED", statusReason: finalReason, cancelledAt: new Date() },
         });
         return getBookingDetail(tx, id);
-      });
+      }, TRANSACTION_OPTIONS);
       return NextResponse.json({ booking, transitioned: true });
     }
 
@@ -106,7 +109,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           data: { status: "CANCELLED", statusReason: reason, cancelledAt: new Date() },
         });
         return getBookingDetail(tx, id);
-      });
+      }, TRANSACTION_OPTIONS);
       return NextResponse.json({ booking, transitioned: true });
     }
 
@@ -136,7 +139,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           data: { status: "IN_PROGRESS", startedAt: new Date() },
         });
         return getBookingDetail(tx, id);
-      });
+      }, TRANSACTION_OPTIONS);
       return NextResponse.json({ booking, transitioned: true });
     }
 

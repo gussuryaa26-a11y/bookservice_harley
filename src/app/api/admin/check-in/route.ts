@@ -98,7 +98,7 @@ export async function POST(request: Request) {
         data: { checkedInAt: new Date() },
       });
       return getBookingDetail(tx, current.id);
-    });
+    }, { timeout: 15_000, maxWait: 10_000 });
     return NextResponse.json({ ok: true, booking }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof ApiError) return jsonError(error.message, error.status, error.extra);
