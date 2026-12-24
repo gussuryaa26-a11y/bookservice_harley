@@ -219,20 +219,17 @@ function RiderHome() {
                           {(() => {
                             const imageSrc = getMotorcycleImage(moto.model);
                             return (
-                              <div
-                                className="aspect-[16/9] w-full max-w-[220px] shrink-0 overflow-hidden border border-line bg-[#f6f4ef]"
-                                style={{ borderRadius: "var(--radius-control)" }}
-                              >
+                              <div className="aspect-[16/9] w-full max-w-[220px] shrink-0 overflow-hidden">
                                 {imageSrc ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img
                                     src={imageSrc}
                                     alt={`${moto.model} ${moto.year}`}
                                     loading="lazy"
-                                    className="h-full w-full object-contain p-1.5"
+                                    className="h-full w-full object-contain p-1"
                                   />
                                 ) : (
-                                  <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-3" aria-label={`${moto.model} ${moto.year}`}>
+                                  <span className="flex h-full w-full flex-col items-center justify-center gap-1 border border-dashed border-line bg-surface text-ink-3" aria-label={`${moto.model} ${moto.year}`}>
                                     <Bike size={26} aria-hidden="true" />
                                     <span className="font-mono text-[10px] uppercase tracking-[0.08em]">Foto belum tersedia</span>
                                   </span>
