@@ -403,9 +403,6 @@ export function LoginClient() {
                     {riderMode === "login" ? (
                   <form onSubmit={handleRiderSubmit} noValidate>
                     <h2 className="font-display text-[length:var(--step-2)] font-bold uppercase leading-none">Masuk dengan email</h2>
-                    <p className="mt-2 text-[length:var(--step--1)] leading-relaxed text-ink-2">
-                      Gunakan email dan password akun rider yang terdaftar untuk mengakses garasi dan booking Anda.
-                    </p>
 
                     <div className="mt-4 flex flex-col gap-4">
                       <div className="field">
@@ -455,7 +452,7 @@ export function LoginClient() {
                               if (riderFieldErrors.password) setRiderFieldErrors((prev) => ({ ...prev, password: "" }));
                             }}
                             aria-invalid={riderFieldErrors.password || riderError ? "true" : undefined}
-                            aria-describedby={riderFieldErrors.password ? "rider-password-error rider-password-hint" : "rider-password-hint"}
+                            aria-describedby={riderFieldErrors.password ? "rider-password-error" : undefined}
                             disabled={riderBusy}
                           />
                           <button
@@ -475,9 +472,6 @@ export function LoginClient() {
                             {riderFieldErrors.password}
                           </p>
                         ) : null}
-                        <p id="rider-password-hint" className="field-hint">
-                          Password bersifat rahasia dan tidak pernah ditampilkan di halaman mana pun.
-                        </p>
                       </div>
                     </div>
 
