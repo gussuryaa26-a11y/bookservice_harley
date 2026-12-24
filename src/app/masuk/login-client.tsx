@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useSession, useToast } from "@/components/providers";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useFormDraft } from "@/lib/use-form-draft";
 
 interface DealerOption {
   id: string;
@@ -86,6 +87,46 @@ export function LoginClient() {
   const [pinError, setPinError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Draf non-sensitif saja: password & PIN tidak pernah disimpan.
+  const riderLoginDraft = useMemo(() => ({ email }), [email]);
+  const { clear: clearRiderLoginDraft } = useFormDraft<{ email: string }>(
+    "masuk:rider-login",
+    riderLoginDraft,
+    {
+      enabled: dealerRole === "rider" && riderMode === "login",
+      onRestore: (draft) => {
+        if (typeof draft?.email === "string") setEmail(draft.email);
+      },
+      isEmpty: (v) => !v.email.trim(),
+    },
+  );
+  const riderRegisterDraft = useMemo(() => ({ name: regName, email: regEmail, phone: regPhone }), [regName, regEmail, regPhone]);
+  const { clear: clearRiderRegisterDraft } = useFormDraft<{ name: string; email: string; phone: string }>(
+    "masuk:rider-register",
+    riderRegisterDraft,
+    {
+      enabled: dealerRole === "rider" && riderMode === "register",
+      onRestore: (draft) => {
+        if (typeof draft?.name === "string") setRegName(draft.name);
+        if (typeof draft?.email === "string") setRegEmail(draft.email);
+        if (typeof draft?.phone === "string") setRegPhone(draft.phone);
+      },
+      isEmpty: (v) => !v.name.trim() && !v.email.trim() && !v.phone.trim(),
+    },
+  );
+  const adminDraft = useMemo(() => ({ dealerId }), [dealerId]);
+  const { clear: clearAdminDraft } = useFormDraft<{ dealerId: string }>(
+    "masuk:admin",
+    adminDraft,
+    {
+      enabled: dealerRole === "admin" && !dealersLoading && dealers.length > 0,
+      onRestore: (draft) => {
+        if (draft?.dealerId && dealers.some((d) => d.id === draft.dealerId)) setDealerId(draft.dealerId);
+      },
+      isEmpty: (v) => !v.dealerId,
+    },
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -182,6 +223,7 @@ export function LoginClient() {
       } else setRegError(message);
       return;
     }
+    clearRiderRegisterDraft();
     toast(`Akun berhasil dibuat. Selamat datang, ${name.split(" ")[0]}!`, "success");
     router.push(safeNext(nextParam, "rider"));
   };
@@ -214,6 +256,7 @@ export function LoginClient() {
       else document.getElementById("rider-password")?.focus();
       return;
     }
+    clearRiderLoginDraft();
     toast("Berhasil masuk. Workspace rider siap digunakan.", "success");
     router.push(safeNext(nextParam, "rider"));
   };
@@ -250,6 +293,7 @@ export function LoginClient() {
         return;
       }
       loginAdmin(data.dealer.id, data.dealer.name);
+      clearAdminDraft();
       toast(`Masuk sebagai Admin ${data.dealer.shortName}.`, "success");
       router.push(safeNext(nextParam, "admin"));
     } catch {

@@ -22,6 +22,7 @@ import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession, useToast } from "@/components/providers";
 import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, SHOP_INFO, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { useFormDraft } from "@/lib/use-form-draft";
 import type { BookingApiItem } from "@/lib/types";
 
 function OrderSkeleton() {
@@ -56,6 +57,26 @@ function OrderContent() {
   const [reasonError, setReasonError] = useState("");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const cancelDialogRef = useRef<HTMLDialogElement>(null);
+
+  const reasonDraft = useMemo(() => ({ reason }), [reason]);
+  const {
+    restored: draftRestored,
+    clear: clearReasonDraft,
+    dismissRestored: dismissDraftRestored,
+  } = useFormDraft<{ reason: string }>(
+    booking && dealerId ? `admin:${dealerId}:order:${booking.id}:reason` : null,
+    reasonDraft,
+    {
+      enabled: Boolean(booking && ["PENDING", "CONFIRMED"].includes(booking.status)),
+      onRestore: (draft) => {
+        if (typeof draft?.reason === "string") {
+          setReason(draft.reason);
+          setReasonError("");
+        }
+      },
+      isEmpty: (v) => !v.reason.trim(),
+    },
+  );
 
   const headers = useMemo(
     () => ({ "Content-Type": "application/json", "x-admin-pin": SHOP_INFO.adminPinDemo, "x-dealer-id": dealerId ?? "" }),
@@ -124,8 +145,9 @@ function OrderContent() {
       const ok = await patchBooking({ status: target, reason: target === "CONFIRMED" ? undefined : cleanReason || undefined });
       if (!ok) return;
       cancelDialogRef.current?.close();
+      clearReasonDraft();
+      setReason("");
       if (target === "CONFIRMED") {
-        setReason("");
         toast("Booking dikonfirmasi. Slot sudah dipesan untuk rider.", "success");
       } else if (target === "PENDING") {
         toast(booking.status === "PENDING" ? "Alasan pending diperbarui." : "Booking ditetapkan Pending. Slot tetap dipesan untuk rider.", "success");
@@ -269,6 +291,12 @@ function OrderContent() {
               <div className="p-[var(--space-m)] sm:p-[var(--space-l)]">
                 <p className="eyebrow">Kontrol booking</p>
                 <h2 id="aksi-heading" className="display-md mt-[var(--space-xs)]">{heading}</h2>
+                {draftRestored && (
+                  <div className="mt-[var(--space-s)] flex flex-wrap items-center justify-between gap-[var(--space-xs)] border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] px-[var(--space-s)] py-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--info-text)]" role="status">
+                    <span className="flex items-center gap-1.5"><Info size={15} aria-hidden="true" /> Draf alasan dipulihkan setelah halaman dimuat ulang.</span>
+                    <button type="button" onClick={dismissDraftRestored} className="font-semibold underline decoration-1 underline-offset-4">Tutup</button>
+                  </div>
+                )}
 
                 {isCompleted && (
                   <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--success)] bg-[color:var(--success-bg)] p-[var(--space-s)] text-[color:var(--success)]">

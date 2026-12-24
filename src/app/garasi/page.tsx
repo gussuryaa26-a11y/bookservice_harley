@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -28,6 +28,7 @@ import {
   normalizeVin,
   VIN_REGEX,
 } from "@/lib/constants";
+import { useFormDraft } from "@/lib/use-form-draft";
 import type { MotorcycleSummary } from "@/lib/types";
 
 interface FormState {
@@ -49,6 +50,11 @@ const EMPTY_FORM: FormState = {
   color: "",
   sourceType: "ATP",
 };
+
+interface GarageDraft {
+  editingId: string | null;
+  form: FormState;
+}
 
 interface ExistingMotorcycle {
   id: string;
@@ -89,6 +95,47 @@ function GarageContent() {
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const lookupSeqRef = useRef(0);
+
+  const garageDraft: GarageDraft = useMemo(() => ({ editingId, form }), [editingId, form]);
+  const {
+    restored: draftRestored,
+    clear: clearGarageDraft,
+    dismissRestored: dismissDraftRestored,
+  } = useFormDraft<GarageDraft>(riderName ? `rider:${riderName}:garasi` : null, garageDraft, {
+    enabled: Boolean(riderName) && !loading && !loadError,
+    onRestore: (draft) => {
+      const d = draft?.form;
+      if (!d || typeof d !== "object") return;
+      if (draft.editingId) {
+        const existing = motorcycles.find((m) => m.id === draft.editingId);
+        if (!existing) return;
+        setEditingId(existing.id);
+        setOriginalVin(existing.vin);
+      } else {
+        setEditingId(null);
+        setOriginalVin("");
+      }
+      setForm({
+        vin: String(d.vin ?? ""),
+        plateNumber: String(d.plateNumber ?? ""),
+        model: String(d.model ?? ""),
+        year: String(d.year ?? new Date().getFullYear()),
+        mileage: String(d.mileage ?? "0"),
+        color: String(d.color ?? ""),
+        sourceType: d.sourceType === "IU" ? "IU" : "ATP",
+      });
+      setFormErrors({});
+      setLookup(null);
+      setLookupError("");
+    },
+    isEmpty: (v) =>
+      !v.editingId &&
+      !v.form.vin &&
+      !v.form.plateNumber &&
+      !v.form.model &&
+      !v.form.color &&
+      (!v.form.mileage || v.form.mileage === "0"),
+  });
 
   const load = useCallback(async () => {
     if (!riderName) return;
@@ -324,6 +371,7 @@ function GarageContent() {
         return;
       }
       toast(editingId ? "Data motor berhasil diperbarui." : `${form.model.trim()} ditambahkan ke garasi Anda.`, "success");
+      clearGarageDraft();
       cancelEdit();
       await load();
     } catch {
@@ -540,6 +588,14 @@ function GarageContent() {
                 </button>
               )}
             </div>
+
+            {draftRestored && (
+              <div className="mx-[var(--space-m)] mt-[var(--space-m)] flex items-start gap-1.5 border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] px-[var(--space-s)] py-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--info-text)]" role="status">
+                <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="flex-1">Draf isian dipulihkan setelah halaman dimuat ulang.</span>
+                <button type="button" onClick={dismissDraftRestored} className="font-semibold underline decoration-1 underline-offset-4">Tutup</button>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[var(--space-m)] p-[var(--space-m)]">
               <div className="field">

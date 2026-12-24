@@ -95,8 +95,35 @@ await run("Garasi VIN: model teridentifikasi otomatis dari VIN dan tidak dapat d
   await page.waitForFunction(() => (document.querySelector("#model")?.value || "") === "Street Bob", { timeout: 6000 });
   const isReadOnly = await page.locator("#model").evaluate((el) => el.readOnly === true);
   if (!isReadOnly) throw new Error("Input model harus read-only");
+  await page.fill("#plateNumber", "B 777 DRF");
+  await page.fill("#mileage", "4321");
+
+  // Refresh: draf isian garasi harus dipulihkan.
+  await page.waitForTimeout(500);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const vin = document.querySelector("#vin");
+    const plate = document.querySelector("#plateNumber");
+    return vin?.value === "1HD1GXM16NB677889" && plate?.value === "B 777 DRF";
+  }, { timeout: 10000 });
+  const restoredMileage = await page.locator("#mileage").inputValue();
+  if (restoredMileage !== "4321") throw new Error(`Draf mileage tidak dipulihkan: ${restoredMileage}`);
   await page.waitForTimeout(900);
   await shot(page, "sys-garasi-auto-model.png");
+
+  // Simulasi draf sudah ditinggalkan lebih dari 2 menit: refresh berikutnya harus mengosongkan draf.
+  await page.evaluate(() => {
+    const key = "hd-draft:v1:rider:Raka Pratama:garasi";
+    const raw = sessionStorage.getItem(key);
+    if (!raw) throw new Error("Draf garasi tidak tersimpan di sessionStorage");
+    const parsed = JSON.parse(raw);
+    parsed.expiresAt = Date.now() - 1000;
+    sessionStorage.setItem(key, JSON.stringify(parsed));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(1200);
+  const vinAfterExpiry = await page.locator("#vin").inputValue();
+  if (vinAfterExpiry !== "") throw new Error(`Draf kedaluwarsa masih dipulihkan: ${vinAfterExpiry}`);
 });
 
 await run("Sidebar rider → Booking Saya", async () => {
@@ -203,6 +230,16 @@ await run("Booking Servis: peta dealer + rekomendasi dari kota tempat tinggal + 
   }
   await shot(page, "sys-booking.png");
 
+  // Refresh: pilihan dealer pada wizard booking harus dipulihkan dari draf.
+  await page.waitForTimeout(500);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: /pilih motor & dealer/i }).waitFor({ timeout: 12000 });
+  await page.waitForFunction(() => {
+    const list = document.querySelector('ul[aria-label="Daftar dealer resmi tujuan servis"]');
+    const btn = Array.from(list?.querySelectorAll("button") || []).find((b) => /Indomobil Jakarta/i.test(b.textContent || ""));
+    return btn?.getAttribute("aria-pressed") === "true";
+  }, { timeout: 12000 });
+
   // Tombol "Kembali ke area saya" mengembalikan peta ke area tempat tinggal.
   await page.getByRole("button", { name: /kembali ke area saya/i }).click();
   await page.waitForFunction(() => {
@@ -256,6 +293,15 @@ await run("Admin buka detail booking Pending: opsi Konfirmasi / Pending / Batalk
   await page.getByRole("button", { name: /konfirmasi booking/i }).waitFor();
   await page.getByRole("button", { name: /batalkan booking/i }).waitFor();
   await page.getByRole("button", { name: /simpan alasan pending/i }).waitFor();
+
+  // Refresh: draf alasan admin harus dipulihkan.
+  const draftReason = "Menunggu konfirmasi ketersediaan kampas rem dari pemasok.";
+  await page.fill("#decision-reason", draftReason);
+  await page.waitForTimeout(600);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction((expected) => document.querySelector("#decision-reason")?.value === expected, draftReason, { timeout: 12000 });
+  await page.waitForTimeout(400);
+
   const bodyText = await page.locator("body").innerText();
   if (/stok part|cabang alternatif|aging wip/i.test(bodyText)) throw new Error("Konten stok lama masih tampil di detail booking");
   await page.waitForTimeout(500);

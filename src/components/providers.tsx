@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { clearAllDrafts } from "@/lib/use-form-draft";
 
 /* ------------------------------------------------------------------ */
 /* Theme                                                               */
@@ -342,6 +343,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    clearAllDrafts();
     persist(EMPTY_SESSION);
     try {
       await fetch("/api/auth/logout", { method: "POST" });

@@ -11,6 +11,20 @@ const prisma = new PrismaClient();
 const BASE = process.env.BASE_URL || "http://localhost:3001";
 const PIN = process.env.ADMIN_PIN || "1234";
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const SLOT_TIMES = ["09:00", "11:00", "13:00", "15:00", "17:00"];
+const timeToMinutes = (t) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + (m || 0);
+};
+function nowJakartaMinutes() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  return Number(parts.find((p) => p.type === "hour")?.value ?? "0") * 60 + Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+}
 
 function addDays(key, n) {
   const [y, m, d] = key.split("-").map(Number);
@@ -316,6 +330,32 @@ async function main() {
     assert(afterDone.status === 200 && afterDone.json.activeBookings === 0, "booking selesai tidak boleh lagi memakai slot");
     const rebookAfterDone = await createBooking(motos[7].motorcycleId, "anak-elang-jakarta", "diagnostic", addDays(today, 7), "13:00");
     assert(rebookAfterDone.status === 201, `motor harus bisa booking lagi setelah COMPLETED, dapat ${rebookAfterDone.status}`);
+  });
+
+  await test("Cutoff realtime tanpa toleransi: gelombang hari ini yang sudah lewat disembunyikan & ditolak 409", async () => {
+    const nowMinutes = nowJakartaMinutes();
+    const availToday = await api(`/api/dealers/plaza-surabaya/availability?date=${today}&serviceId=diagnostic`);
+    assert(availToday.status === 200, `availability hari ini gagal: ${availToday.status}`);
+    const visibleTimes = availToday.json.slots.map((s) => s.time);
+    assert(visibleTimes.every((t) => timeToMinutes(t) > nowMinutes), `masih ada gelombang lewat yang tampil: ${JSON.stringify(visibleTimes)} pada menit ${nowMinutes}`);
+
+    const pastWaves = SLOT_TIMES.filter((t) => timeToMinutes(t) <= nowMinutes);
+    for (const t of pastWaves) {
+      assert(!visibleTimes.includes(t), `gelombang ${t} yang sudah lewat tidak boleh tampil di availability rider`);
+      const attempt = await createBooking(motos[9].motorcycleId, "plaza-surabaya", "diagnostic", today, t);
+      assert(attempt.status === 409 && attempt.json.field === "timeSlot", `booking gelombang lewat ${t} harus 409 field timeSlot, dapat ${attempt.status} ${JSON.stringify(attempt.json)}`);
+    }
+
+    const adminToday = await api(`/api/admin/availability?dealerId=plaza-surabaya&from=${today}&days=1&serviceId=diagnostic`, { headers: adminHeaders("plaza-surabaya") });
+    const adminTimes = adminToday.json.dates[0].slots.map((s) => s.time);
+    assert(adminTimes.length >= visibleTimes.length, "admin harus tetap melihat gelombang hari ini (termasuk yang lewat)");
+    assert(visibleTimes.every((t) => adminTimes.includes(t)), "gelombang yang masih tersedia harus ada di admin");
+    if (pastWaves.length > 0) {
+      assert(adminTimes.some((t) => pastWaves.includes(t)), "admin tetap harus melihat gelombang hari ini yang sudah lewat untuk laporan");
+    }
+
+    const tomorrowAvail = await api(`/api/dealers/plaza-surabaya/availability?date=${addDays(today, 1)}&serviceId=diagnostic`);
+    assert(tomorrowAvail.json.slots.some((s) => s.time === "09:00"), "tanggal besok harus tetap menampilkan gelombang 09:00");
   });
 
   await test("Dealer non-resmi tidak tampil di /api/dealers dan booking ditolak", async () => {

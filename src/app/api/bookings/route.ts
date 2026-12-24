@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, jsonError, readJson, requireAdmin } from "@/lib/http";
 import { getDealerAvailability } from "@/lib/availability";
-import { ACTIVE_RIDER_STATUSES, isValidDateKey, todayJakartaKey } from "@/lib/constants";
+import { ACTIVE_RIDER_STATUSES, isValidDateKey, nowInJakarta, timeToMinutes, todayJakartaKey } from "@/lib/constants";
 import { BOOKING_INCLUDE, getBookingDetail, nextBookingCode } from "@/lib/bookings";
 import { getRiderSession } from "@/lib/auth";
 
@@ -95,6 +95,13 @@ export async function POST(request: Request) {
       const today = todayJakartaKey();
       if (date < today) {
         throw new ApiError("Tanggal servis tidak boleh sebelum hari ini.", 422, { field: "date" });
+      }
+      if (date === today && timeToMinutes(timeSlot) <= nowInJakarta().minutes) {
+        throw new ApiError(
+          `Gelombang pukul ${timeSlot} sudah lewat untuk hari ini. Pilih gelombang atau tanggal lain.`,
+          409,
+          { field: "timeSlot" },
+        );
       }
 
       const availability = await getDealerAvailability(tx, dealerId, date, service.id);

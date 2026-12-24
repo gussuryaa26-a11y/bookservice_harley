@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const days = Number.isFinite(daysRaw) ? Math.min(14, Math.max(1, Math.trunc(daysRaw))) : 7;
   const serviceId = (searchParams.get("serviceId") || "").trim() || undefined;
 
-  const range = await getAdminAvailabilityRange(prisma, dealerId, from, days, serviceId);
+  const range = await getAdminAvailabilityRange(prisma, dealerId, from, days, serviceId, { includePastWaves: true });
   return NextResponse.json(
     { dealerId, dealerName: dealer.name, slotCapacity: dealer.slotCapacity, ...range },
     { headers: { "Cache-Control": "no-store" } },

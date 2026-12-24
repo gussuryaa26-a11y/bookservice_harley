@@ -39,6 +39,7 @@ import {
 } from "@/lib/constants";
 import { findHomeArea, HOME_AREAS } from "@/lib/home-areas";
 import { formatDistanceKm, haversineKm } from "@/lib/geo";
+import { useFormDraft } from "@/lib/use-form-draft";
 import type { BookingApiItem, DealerListItem, ServiceItem } from "@/lib/types";
 import type { RiderHomePoint } from "./booking-dealer-map";
 
@@ -95,6 +96,16 @@ interface DealerAvailability {
   isClosed: boolean;
   hours: [string, string] | null;
   slots: Array<{ time: string; endTime: string; booked: number; remaining: number; available: boolean }>;
+}
+
+interface BookingDraft {
+  step: number;
+  motorcycleId: string;
+  dealerId: string;
+  serviceId: string;
+  date: string;
+  timeSlot: string;
+  notes: string;
 }
 
 const STEP_LABELS = ["Motor & Dealer", "Layanan & Jadwal", "Konfirmasi"];
@@ -168,6 +179,43 @@ function BookingWizard() {
   const selectedDealer = dealers.find((d) => d.id === dealerId) ?? null;
   const selectedService = services.find((s) => s.id === serviceId) ?? null;
 
+  const bookingDraft: BookingDraft = useMemo(
+    () => ({ step, motorcycleId, dealerId, serviceId, date, timeSlot, notes }),
+    [step, motorcycleId, dealerId, serviceId, date, timeSlot, notes],
+  );
+  const {
+    restored: draftRestored,
+    clear: clearBookingDraft,
+    dismissRestored: dismissDraftRestored,
+  } = useFormDraft<BookingDraft>(
+    riderName ? `rider:${riderName}:booking` : null,
+    bookingDraft,
+    {
+      enabled: !initialLoading && !initialError && !result && Boolean(riderName),
+      onRestore: (draft) => {
+        const validStep = draft.step === 2 || draft.step === 3 ? draft.step : 1;
+        const motoOk = motorcycles.some((m) => m.id === draft.motorcycleId && m.activeBookings === 0);
+        const dealerOk = dealers.some((d) => d.id === draft.dealerId);
+        const serviceOk = services.some((s) => s.id === draft.serviceId);
+        const dateOk = isValidDateKey(draft.date) && draft.date >= today && draft.date <= maxDate;
+        setStep(validStep);
+        setMotorcycleId(motoOk ? draft.motorcycleId : "");
+        setDealerId(dealerOk ? draft.dealerId : "");
+        setServiceId(serviceOk ? draft.serviceId : "");
+        setDate(dateOk ? draft.date : today);
+        setTimeSlot(typeof draft.timeSlot === "string" ? draft.timeSlot : "");
+        setNotes(typeof draft.notes === "string" ? draft.notes.slice(0, 500) : "");
+      },
+      isEmpty: (v) =>
+        v.step === 1 &&
+        !v.motorcycleId &&
+        !v.dealerId &&
+        !v.serviceId &&
+        !v.timeSlot &&
+        !v.notes.trim(),
+    },
+  );
+
   const home = useMemo<RiderHomePoint | null>(() => {
     if (homeLatitude === null || homeLongitude === null) return null;
     const area = findHomeArea(homeAreaId);
@@ -239,6 +287,29 @@ function BookingWizard() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, reloadKey]);
+
+  // Segarkan ketersediaan gelombang secara berkala agar gelombang yang sudah lewat hari ini langsung hilang.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") setAvailabilityReload((k) => k + 1);
+    };
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
+  // Jika gelombang terpilih tidak lagi tersedia (mis. sudah lewat), kembali ke langkah jadwal.
+  useEffect(() => {
+    if (step === 3 && (!selectedMotor || !selectedDealer || !selectedService || !timeSlot)) {
+      setStep(2);
+      if (!timeSlot && selectedMotor && selectedDealer && selectedService) {
+        setSubmitError("Gelombang yang dipilih sudah tidak tersedia. Pilih gelombang atau tanggal lain.");
+      }
+    }
+  }, [step, selectedMotor, selectedDealer, selectedService, timeSlot]);
 
   /* ---------- Ketersediaan slot per dealer, tanggal, & durasi layanan ---------- */
   const availabilityServiceId = selectedService?.id ?? "";
@@ -340,6 +411,7 @@ function BookingWizard() {
         }
         return;
       }
+      clearBookingDraft();
       setResult(data.booking as BookingApiItem);
       toast("Booking diterima dan menunggu konfirmasi dealer.", "success");
     } catch {
@@ -510,6 +582,15 @@ function BookingWizard() {
                 );
               })}
             </ol>
+
+            {draftRestored && (
+              <div className="mt-[var(--space-m)] flex flex-wrap items-center justify-between gap-[var(--space-xs)] border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] px-[var(--space-s)] py-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--info-text)]" role="status">
+                <span className="flex items-center gap-1.5">
+                  <Info size={15} aria-hidden="true" /> Draf isian dipulihkan setelah halaman dimuat ulang.
+                </span>
+                <button type="button" onClick={dismissDraftRestored} className="font-semibold underline decoration-1 underline-offset-4">Tutup</button>
+              </div>
+            )}
 
             <div className="card mt-[var(--space-m)] p-[var(--space-m)] sm:p-[var(--space-l)]">
               <h2 ref={headingRef} tabIndex={-1} className="display-md outline-none">
@@ -836,10 +917,25 @@ function BookingWizard() {
                           })}
                         </div>
                       </>
-                    ) : !availability?.isClosed ? (
-                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih layanan dan tanggal terlebih dahulu untuk melihat gelombang jam mulai.</p>
-                    ) : (
+                    ) : availability && !availability.isClosed ? (
+                      <div className="border border-dashed border-line-strong bg-base p-[var(--space-s)]">
+                        <p className="text-[length:var(--step--1)] font-semibold text-ink">
+                          {date === today
+                            ? "Semua gelombang servis hari ini sudah lewat. Pilih tanggal berikutnya."
+                            : "Tidak ada gelombang tersisa pada tanggal ini. Pilih tanggal lain."}
+                        </p>
+                        {selectedDealer && (
+                          <div className="mt-[var(--space-2xs)] flex flex-wrap gap-[var(--space-2xs)]">
+                            {nextOpenDates(selectedDealer, date === today ? addDaysKey(today, 1) : addDaysKey(date, 1), 3).map((key) => (
+                              <button key={key} type="button" className="chip" onClick={() => { setDate(key); setTimeSlot(""); setSubmitError(""); }}>{formatDateLong(key).replace(/^\w+,\s*/, "")}</button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : availability?.isClosed ? (
                       <p className="text-[length:var(--step--1)] text-ink-3">Tidak ada gelombang karena bengkel tutup pada tanggal ini.</p>
+                    ) : (
+                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih layanan dan tanggal terlebih dahulu untuk melihat gelombang jam mulai.</p>
                     )}
                   </fieldset>
 

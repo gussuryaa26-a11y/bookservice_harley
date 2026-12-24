@@ -30,6 +30,7 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - **Kuota per gelombang:** setiap gelombang punya kuota `slotCapacity` (saat ini **4 slot untuk semua dealer**, disimpan per dealer agar mudah disesuaikan nanti). Booking aktif (`PENDING`, `CONFIRMED`, `IN_PROGRESS`) memakai kuota gelombangnya masing-masing; `CANCELLED`/`COMPLETED` tidak. Jika kuota gelombang penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
 - **Durasi layanan hanya estimasi informasi** (Diagnosa 60 mnt, Servis Rem/Ganti Ban 90 mnt, Servis Berkala 120 mnt, Stage 1 180 mnt); kapasitas tidak dihitung dengan overlap durasi.
 - Kuota tiap gelombang terpisah: gelombang 09:00 penuh tidak mengurangi kuota gelombang 11:00.
+- **Cutoff realtime tanpa toleransi (WIB):** untuk tanggal hari ini, gelombang hanya tampil & bisa dibooking bila `jam mulai > jam sekarang`. Tepat pukul 11:00:00 WIB gelombang 11:00 langsung hilang dan ditolak server (`409`). Jika semua gelombang hari ini sudah lewat, rider memilih tanggal berikutnya. Admin tetap melihat seluruh gelombang hari ini untuk laporan.
 - **Satu motor hanya boleh punya satu booking servis aktif** (`PENDING`, `CONFIRMED`, atau `IN_PROGRESS`) pada satu waktu — lintas tanggal dan lintas gelombang. Booking baru untuk motor yang sama ditolak `409` sampai booking aktifnya `COMPLETED` (servis selesai) atau `CANCELLED` (dibatalkan).
 - `PENDING → CONFIRMED` tidak mengecek kapasitas ulang karena kuota gelombang sudah dipesan sejak PENDING.
 - `CONFIRMED → PENDING` tidak melepas slot; `CANCELLED` melepas slot.
@@ -55,6 +56,13 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
   2. Pilih paket servis (harga paket tetap), tanggal, dan gelombang jam mulai (09:00/11:00/13:00/15:00/17:00 sesuai jam buka dealer; maks. 4 slot per gelombang).
   3. Periksa ringkasan lalu kirim booking → status `PENDING`.
 - **Booking Saya** (`/rider/booking`) — tab **Aktif** dan **Riwayat**; detail booking menampilkan status umum (Menunggu konfirmasi → Terkonfirmasi → Sedang dikerjakan → Selesai), alasan pending/pembatalan, ringkasan, dan kontak dealer. Tanpa linimasa work order, catatan teknisi, atau persetujuan.
+
+### Draf isian (refresh-safe)
+- Isian formulir yang sedang dikerjakan **tidak hilang saat halaman di-refresh**: wizard `/booking` (langkah, motor, dealer, layanan, tanggal, gelombang, catatan), form `/garasi` (tambah/edit motor), alasan di `/admin/order/:id`, serta field non-sensitif di `/masuk`.
+- Disimpan di `sessionStorage` per tab saat pengguna aktif.
+- Jika pengguna meninggalkan tab/form, draf **kedaluwarsa & dihapus setelah 2 menit**; kembali dalam ≤ 2 menit draf masih dipulihkan. Menutup tab menghapus draf otomatis.
+- **Password dan PIN tidak pernah disimpan.** Draf dihapus setelah submit/simpan/aksi berhasil, reset/batal edit, atau logout.
+- Saat draf wizard booking dipulihkan, motor/dealer/layanan/tanggal divalidasi ulang dan gelombang yang sudah lewat/penuh dikosongkan.
 
 ### Dashboard Admin Dealer
 - **Ringkasan Dealer** (`/admin`) — KPI: total booking masuk, **slot gelombang saat ini** / `slotCapacity`, **sisa slot hari ini**, perlu konfirmasi dealer, sedang dikerjakan; bagian **Ketersediaan slot 7 hari ke depan** (per tanggal: booking aktif, total & sisa slot harian, komposisi Pending/Terkonfirmasi/Dikerjakan, dan pemakaian tiap gelombang `09 2/4`, dst.); daftar **Perlu Tindakan**; distribusi 5 status; akses cepat; info dealer.
@@ -170,10 +178,10 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 ```text
 prisma/            schema.prisma (Dealer, Rider, ServiceType, Motorcycle, Booking)
                    seed.ts
-scripts/           smoke-test.mjs (12 skenario) · ui-check.mjs (11 alur + screenshot)
+scripts/           smoke-test.mjs (13 skenario) · ui-check.mjs (11 alur + screenshot)
 src/app/           masuk, rider, garasi, booking, dealer, admin, admin/antrean, admin/order/[id], api/*
 src/components/    app-shell, admin-queue, booking-card, providers, role-gate, status-badge, theme-toggle
-src/lib/           auth, password, availability (gelombang & kuota slot), bookings, constants, home-areas, geo, http, prisma, types
+src/lib/           auth, password, availability (gelombang & kuota slot + cutoff WIB), bookings, constants, home-areas, geo, http, prisma, types, use-form-draft
 ```
 
 Riwayat Git:

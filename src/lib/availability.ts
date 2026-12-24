@@ -5,7 +5,10 @@ import {
   getDayHours,
   getServiceEndTime,
   getWaveSlotsForDate,
+  nowInJakarta,
+  timeToMinutes,
   toDateKey,
+  todayJakartaKey,
 } from "@/lib/constants";
 
 type Db = Prisma.TransactionClient;
@@ -49,6 +52,7 @@ export async function getDealerAvailability(
   dealerId: string,
   date: string = toDateKey(),
   serviceId?: string,
+  options?: { includePastWaves?: boolean },
 ): Promise<DealerDateAvailability | null> {
   const dealer = await db.dealer.findUnique({ where: { id: dealerId } });
   if (!dealer) return null;
@@ -71,7 +75,12 @@ export async function getDealerAvailability(
   const counts = new Map<string, number>();
   for (const b of active) counts.set(b.timeSlot, (counts.get(b.timeSlot) ?? 0) + 1);
 
-  const waveTimes = isClosed ? [] : getWaveSlotsForDate(dealer.hoursJson, date);
+  const includePastWaves = options?.includePastWaves ?? false;
+  const isToday = date === todayJakartaKey();
+  const nowMinutes = nowInJakarta().minutes;
+  const waveTimes = isClosed
+    ? []
+    : getWaveSlotsForDate(dealer.hoursJson, date).filter((time) => includePastWaves || !isToday || timeToMinutes(time) > nowMinutes);
   const slots: AvailabilitySlot[] = waveTimes.map((time) => {
     const booked = counts.get(time) ?? 0;
     const remaining = Math.max(0, slotCapacity - booked);
@@ -122,12 +131,13 @@ export async function getAdminAvailabilityRange(
   from: string,
   days: number,
   serviceId?: string,
+  options?: { includePastWaves?: boolean },
 ): Promise<AdminAvailabilityRange> {
   const safeDays = Math.min(14, Math.max(1, days));
   const dates: DealerDateAvailability[] = [];
   for (let i = 0; i < safeDays; i++) {
     const date = addDaysKey(from, i);
-    const availability = await getDealerAvailability(db, dealerId, date, serviceId);
+    const availability = await getDealerAvailability(db, dealerId, date, serviceId, options);
     if (availability) dates.push(availability);
   }
   return { from, days: safeDays, dates };
