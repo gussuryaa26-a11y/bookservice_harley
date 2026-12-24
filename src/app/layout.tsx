@@ -31,8 +31,8 @@ export const metadata: Metadata = {
     template: "%s · H-D Service Hub Indonesia",
   },
   description:
-    "Sistem informasi layanan servis Harley-Davidson Indonesia: garasi VIN, booking servis, peta dealer resmi, pelacakan work order, dan dashboard dealer.",
-  keywords: ["Harley-Davidson Indonesia", "sistem servis motor", "booking servis", "dealer resmi", "work order", "VIN tracker"],
+    "Sistem informasi layanan servis Harley-Davidson Indonesia: garasi VIN, booking servis, peta dealer resmi, pelacakan status servis, dan dashboard dealer.",
+  keywords: ["Harley-Davidson Indonesia", "sistem servis motor", "booking servis", "dealer resmi", "status servis", "VIN tracker"],
 };
 
 export const viewport: Viewport = {

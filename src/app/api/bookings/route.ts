@@ -47,8 +47,8 @@ export async function GET(request: Request) {
 /**
  * POST /api/bookings — buat booking baru.
  * - Booking baru selalu berstatus PENDING (menunggu keputusan Admin Dealer).
- * - Slot yang sudah penuh oleh booking aktif ditolak sejak awal.
- * - PENDING belum memakai bay; kapasitas diperiksa ulang saat admin mengonfirmasi.
+ * - PENDING langsung memesan/menempati slot selama durasi servis.
+ * - Slot dihitung dari rentang waktu servis; bila seluruh kapasitas slot terpakai, booking ditolak 409.
  */
 export async function POST(request: Request) {
   const sessionRider = await getRiderSession();
@@ -97,24 +97,25 @@ export async function POST(request: Request) {
         throw new ApiError("Tanggal servis tidak boleh sebelum hari ini.", 422, { field: "date" });
       }
 
-      const availability = await getDealerAvailability(tx, dealerId, date);
+      const availability = await getDealerAvailability(tx, dealerId, date, service.id);
       if (!availability) throw new ApiError("Dealer tidak ditemukan.", 404, { field: "dealerId" });
       if (availability.isClosed) {
         throw new ApiError(`Dealer tutup pada ${date}. Pilih tanggal lain.`, 409, { field: "date" });
       }
       const slot = availability.slots.find((s) => s.time === timeSlot);
       if (!slot) {
-        throw new ApiError("Slot jam tidak tersedia pada jadwal bengkel dealer ini.", 422, { field: "timeSlot" });
-      }
-      if (availability.remainingBays <= 0) {
         throw new ApiError(
-          `Semua ${availability.totalBays} bay di dealer ini sudah terpakai pada tanggal tersebut. Pilih tanggal atau dealer lain.`,
-          409,
-          { field: "date" },
+          `Jam mulai ${timeSlot} tidak tersedia untuk durasi layanan ${availability.durationMinutes} menit pada jam bengkel dealer ini.`,
+          422,
+          { field: "timeSlot" },
         );
       }
       if (!slot.available) {
-        throw new ApiError(`Slot pukul ${timeSlot} sudah penuh. Pilih jam lain.`, 409, { field: "timeSlot" });
+        throw new ApiError(
+          `Slot pukul ${slot.time}–${slot.endTime} sudah penuh (${availability.slotCapacity} slot terpakai). Pilih jam atau tanggal lain.`,
+          409,
+          { field: "timeSlot" },
+        );
       }
 
       const sameBike = await tx.booking.findFirst({
@@ -135,6 +136,7 @@ export async function POST(request: Request) {
           serviceId,
           date,
           timeSlot,
+          durationMinutes: service.durationMinutes,
           status: "PENDING",
           notes: notes || null,
           mileageAtService: motorcycle.mileage,

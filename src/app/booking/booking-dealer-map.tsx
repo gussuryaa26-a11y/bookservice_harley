@@ -183,7 +183,7 @@ export function BookingDealerMap({
                 </p>
                 <p style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>{dealer.name}</p>
                 <p style={{ margin: "4px 0 0", color: "var(--ink-3)", fontSize: 13 }}>
-                  {dealer.city} · {dealer.totalBays} bay servis
+                  {dealer.city} · kapasitas {dealer.slotCapacity} slot
                 </p>
                 {distance !== null && (
                   <p style={{ margin: "8px 0 0", color: "var(--ink-2)", fontSize: 13 }}>

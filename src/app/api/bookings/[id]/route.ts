@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiError, isAdminRequest, jsonError, readJson, requireAdmin } from "@/lib/http";
-import { getDealerAvailability } from "@/lib/availability";
 import { STATUS_LABELS } from "@/lib/constants";
 import { getBookingDetail } from "@/lib/bookings";
 import { getRiderSession } from "@/lib/auth";
@@ -34,8 +33,8 @@ interface PatchBookingBody {
 /**
  * PATCH /api/bookings/:id — aksi Admin Dealer.
  * Alur status: PENDING → CONFIRMED → IN_PROGRESS → COMPLETED, atau CANCELLED (final).
- *  - PENDING → CONFIRMED: cek kapasitas bay & slot.
- *  - CONFIRMED → PENDING / CANCELLED (sebelum dikerjakan).
+ *  - PENDING → CONFIRMED: slot sudah dipesan sejak PENDING, jadi tidak mengurangi kapasitas lagi.
+ *  - CONFIRMED → PENDING / CANCELLED (sebelum dikerjakan). PENDING tetap memakai slot; CANCELLED melepas slot.
  *  - CONFIRMED → IN_PROGRESS ("mulai dikerjakan").
  *  - IN_PROGRESS → COMPLETED ("selesai").
  *  - CANCELLED wajib alasan.
@@ -89,35 +88,27 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (!["PENDING", "CONFIRMED"].includes(current.status)) {
           throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
         }
-        if (current.status === "CONFIRMED") {
-          // Pending tidak memakai bay → slot otomatis dilepas.
-          await tx.booking.update({ where: { id }, data: { status: "PENDING", statusReason: reason || null, confirmedAt: null } });
-        } else {
-          await tx.booking.update({ where: { id }, data: { statusReason: reason || null } });
-        }
+        // PENDING dan CONFIRMED sama-sama menempati slot; perubahan ke PENDING tidak melepas slot.
+        await tx.booking.update({
+          where: { id },
+          data: {
+            status: "PENDING",
+            statusReason: reason || null,
+            confirmedAt: current.status === "CONFIRMED" ? null : current.confirmedAt,
+          },
+        });
         return getBookingDetail(tx, id);
       });
       return NextResponse.json({ booking, transitioned: existing.status !== "PENDING" });
     }
 
-    // ---------- Konfirmasi booking PENDING (kapasitas bay & slot) ----------
+    // ---------- Konfirmasi booking PENDING (slot sudah dipesan sejak PENDING) ----------
     if (targetStatus === "CONFIRMED") {
       if (existing.status !== "PENDING") return jsonError("Hanya booking berstatus Menunggu konfirmasi yang dapat dikonfirmasi.", 409);
       const booking = await prisma.$transaction(async (tx) => {
         const current = await tx.booking.findUnique({ where: { id } });
         if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
         if (current.status !== "PENDING") throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
-        const availability = await getDealerAvailability(tx, current.dealerId, current.date);
-        if (!availability || availability.remainingBays <= 0) {
-          throw new ApiError(
-            `Bay untuk tanggal ${current.date} sudah penuh (${availability?.usedBays ?? "—"}/${availability?.totalBays ?? "—"}). Pilih tanggal lain atau batalkan booking.`,
-            409,
-          );
-        }
-        const slot = availability.slots.find((s) => s.time === current.timeSlot);
-        if (!slot || !slot.available) {
-          throw new ApiError(`Slot pukul ${current.timeSlot} sudah penuh. Minta rider memilih jadwal lain atau batalkan booking.`, 409);
-        }
         await tx.booking.update({
           where: { id },
           data: { status: "CONFIRMED", confirmedAt: new Date(), statusReason: null, cancelledAt: null },

@@ -11,7 +11,7 @@ import type { AdminDashboardData } from "@/lib/types";
 
 function QueueSkeleton() {
   return (
-    <div className="container-hd py-[var(--space-l)]" role="status" aria-label="Memuat antrean work order">
+    <div className="container-hd py-[var(--space-l)]" role="status" aria-label="Memuat antrean booking">
       <div className="skeleton h-4 w-28" />
       <div className="skeleton mt-[var(--space-s)] h-10 w-[42%] max-w-[420px]" />
       <div className="mt-[var(--space-l)] grid gap-[var(--space-m)] sm:grid-cols-2 xl:grid-cols-4">
@@ -56,7 +56,7 @@ function QueueContent() {
         setData((await res.json()) as AdminDashboardData);
       } catch {
         if (silent) toast("Antrean gagal diperbarui. Data yang tampil mungkin belum terkini.", "error");
-        else setError("Antrean work order belum bisa dimuat. Periksa koneksi Anda lalu coba lagi.");
+        else setError("Antrean booking belum bisa dimuat. Periksa koneksi Anda lalu coba lagi.");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -114,7 +114,7 @@ function QueueContent() {
   const stats = [
     { label: "Total booking", value: bookings.length, hint: `${kpis.todayBookings} jadwal hari ini` },
     { label: "Perlu tindakan", value: needAction, hint: "Konfirmasi, mulai kerjakan, atau selesaikan", highlight: needAction > 0 },
-    { label: "Sedang dikerjakan", value: inProgress, hint: `${kpis.usedBaysToday}/${kpis.totalBays} bay terpakai hari ini` },
+    { label: "Sedang dikerjakan", value: inProgress, hint: `${kpis.usedSlotsNow}/${kpis.slotCapacity} slot terpakai saat ini` },
     { label: "Selesai", value: completed, hint: `${cancelled} booking dibatalkan` },
   ];
 

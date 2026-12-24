@@ -4,8 +4,8 @@ export const STATUS_ORDER = ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED",
 
 export type BookingStatus = (typeof STATUS_ORDER)[number];
 
-/** Status yang menempati bay servis: booking terkonfirmasi dan yang sedang dikerjakan. */
-export const ACTIVE_BAY_STATUSES: string[] = ["CONFIRMED", "IN_PROGRESS"];
+/** Status yang menempati slot servis: pending sudah memesan slot, terkonfirmasi, dan sedang dikerjakan. */
+export const ACTIVE_SLOT_STATUSES: string[] = ["PENDING", "CONFIRMED", "IN_PROGRESS"];
 
 /** Status akhir: booking tidak lagi aktif. */
 export const TERMINAL_STATUSES: string[] = ["COMPLETED", "CANCELLED"];
@@ -36,8 +36,8 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const STATUS_HINTS: Record<string, string> = {
-  PENDING: "Booking menunggu keputusan Admin Dealer (konfirmasi, pending, atau pembatalan).",
-  CONFIRMED: "Slot sudah dikonfirmasi dealer. Datang sesuai jadwal.",
+  PENDING: "Booking menunggu keputusan Admin Dealer. Slot sudah dipesan untuk Anda selama menunggu.",
+  CONFIRMED: "Booking terkonfirmasi. Datang sesuai jadwal yang dipilih.",
   IN_PROGRESS: "Rider sudah datang dan motor sedang dikerjakan di dealer.",
   COMPLETED: "Pengerjaan servis telah selesai.",
   CANCELLED: "Booking dibatalkan. Lihat alasan pembatalan dari dealer.",
@@ -229,17 +229,44 @@ export function minutesToTime(value: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/** Slot servis per jam; slot terakhir dimulai minimal 60 menit sebelum tutup. */
-export function getSlotsForDate(hoursJson: string, dateKey: string): string[] {
+/** Jam selesai servis berdasarkan jam mulai + estimasi durasi layanan. */
+export function getServiceEndTime(start: string, durationMinutes: number): string {
+  return minutesToTime(timeToMinutes(start) + Math.max(15, durationMinutes));
+}
+
+/** Apakah dua rentang waktu [mulai, selesai) saling bertumpuk? */
+export function intervalsOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
+  return startA < endB && startB < endA;
+}
+
+/**
+ * Pilihan jam mulai servis yang realistis untuk durasi layanan tertentu.
+ * Kandidat dimulai tiap 30 menit sejak jam buka dan harus selesai sebelum/tepat saat dealer tutup.
+ */
+export function getSlotsForService(hoursJson: string, dateKey: string, durationMinutes: number): string[] {
   const dayHours = getDayHours(hoursJson, dateKey);
   if (!dayHours) return [];
   const open = timeToMinutes(dayHours[0]);
   const close = timeToMinutes(dayHours[1]);
+  const duration = Math.max(15, durationMinutes);
   const slots: string[] = [];
-  for (let t = open; t + 60 <= close; t += 60) {
+  for (let t = open; t + duration <= close; t += 30) {
     slots.push(minutesToTime(t));
   }
   return slots;
+}
+
+/** Blok jam 60 menit (mis. 09:00–10:00) sepanjang jam operasional untuk ringkasan keterisian. */
+export function getHourlyBlocks(hoursJson: string, dateKey: string): Array<{ hour: string; endHour: string }> {
+  const dayHours = getDayHours(hoursJson, dateKey);
+  if (!dayHours) return [];
+  const open = timeToMinutes(dayHours[0]);
+  const close = timeToMinutes(dayHours[1]);
+  const blocks: Array<{ hour: string; endHour: string }> = [];
+  for (let t = open; t < close; t += 60) {
+    blocks.push({ hour: minutesToTime(t), endHour: minutesToTime(Math.min(t + 60, close)) });
+  }
+  return blocks;
 }
 
 export function summarizeHours(hoursJson: string): string {

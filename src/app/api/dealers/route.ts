@@ -22,6 +22,7 @@ export async function GET(request: Request) {
   const q = (searchParams.get("q") || "").trim();
   const dateParam = searchParams.get("date") || "";
   const date = isValidDateKey(dateParam) ? dateParam : todayJakartaKey();
+  const serviceId = (searchParams.get("serviceId") || "").trim() || undefined;
 
   const allOfficial = await prisma.dealer.findMany({
     where: { isOfficial: true },
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
 
   const results = [];
   for (const dealer of dealers) {
-    const availability = await getDealerAvailability(prisma, dealer.id, date);
+    const availability = await getDealerAvailability(prisma, dealer.id, date, serviceId);
     if (!availability) continue;
     results.push({
       id: dealer.id,
@@ -57,15 +58,16 @@ export async function GET(request: Request) {
       latitude: dealer.latitude,
       longitude: dealer.longitude,
       isOfficial: dealer.isOfficial,
-      totalBays: dealer.totalBays,
+      slotCapacity: dealer.slotCapacity,
       hours: parseHours(dealer.hoursJson),
       hoursSummary: summarizeHours(dealer.hoursJson),
       workshopNote: dealer.workshopNote,
       openNow: isDealerOpenNow(dealer.hoursJson),
       availability: {
         date: availability.date,
-        usedBays: availability.usedBays,
-        remainingBays: availability.remainingBays,
+        usedSlots: availability.peakUsedSlots,
+        remainingSlots: availability.remainingSlots,
+        activeBookings: availability.activeBookings,
         isClosed: availability.isClosed,
         hours: availability.hours,
       },
@@ -79,8 +81,8 @@ export async function GET(request: Request) {
       filters: { islands, cities },
       summary: {
         totalDealers: allOfficial.length,
-        totalBays: allOfficial.reduce((sum, d) => sum + d.totalBays, 0),
-        remainingBays: results.reduce((sum, d) => sum + d.availability.remainingBays, 0),
+        totalSlots: allOfficial.reduce((sum, d) => sum + d.slotCapacity, 0),
+        remainingSlots: results.reduce((sum, d) => sum + d.availability.remainingSlots, 0),
       },
     },
     { headers: { "Cache-Control": "no-store" } },

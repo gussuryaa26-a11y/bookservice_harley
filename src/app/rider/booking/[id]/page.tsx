@@ -22,7 +22,7 @@ import {
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useToast } from "@/components/providers";
-import { formatDateLong, formatDateTime, formatRupiah, isRiderBookingActive, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, isRiderBookingActive, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const STEPS = [
@@ -165,7 +165,7 @@ function DetailContent() {
             </div>
             <h1 className="display-xl mt-[var(--space-s)]">{booking.service.name}</h1>
             <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-xs)] gap-y-1 text-[length:var(--step-0)] text-ink-2">
-              <span className="inline-flex items-center gap-1.5"><CalendarDays size={17} className="text-ink-3" aria-hidden="true" /> {formatDateLong(booking.date)} · {booking.timeSlot} WIB</span>
+              <span className="inline-flex items-center gap-1.5"><CalendarDays size={17} className="text-ink-3" aria-hidden="true" /> {formatDateLong(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB</span>
               <span className="inline-flex items-center gap-1.5"><MapPin size={17} className="text-ink-3" aria-hidden="true" /> {booking.dealer.name}</span>
             </p>
           </div>
@@ -193,7 +193,7 @@ function DetailContent() {
               <h2 className="mt-[var(--space-2xs)] font-display text-[length:var(--step-4)] font-extrabold uppercase leading-none">{STATUS_LABELS[current]}</h2>
               <p className="mt-[var(--space-xs)] max-w-[64ch] text-[length:var(--step-0)] leading-relaxed">
                 {isPending
-                  ? booking.statusReason || "Admin dealer akan memeriksa ketersediaan suku cadang dan slot, lalu memilih konfirmasi, tetap pending, atau membatalkan booking."
+                  ? booking.statusReason || "Slot Anda sudah dipesan. Admin dealer akan memeriksa ketersediaan suku cadang, lalu memilih konfirmasi, tetap pending, atau membatalkan booking."
                   : isCancelled
                     ? `Booking dibatalkan${cancelledAt ? ` pada ${cancelledAt}` : ""}. Alasan: ${booking.statusReason || "tidak disebutkan."}`
                     : isInProgress
@@ -281,7 +281,7 @@ function DetailContent() {
                   <div>
                     <dt className="font-bold uppercase tracking-[0.08em] text-ink-3">Jadwal</dt>
                     <dd className="mt-1 font-semibold text-ink">{formatDateLong(booking.date)}</dd>
-                    <dd className="mt-0.5 text-ink-2">Pukul {booking.timeSlot} WIB</dd>
+                    <dd className="mt-0.5 text-ink-2">Pukul {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB · estimasi {booking.durationMinutes} menit</dd>
                   </div>
                   <div>
                     <dt className="font-bold uppercase tracking-[0.08em] text-ink-3">Dealer</dt>

@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ACTIVE_BAY_STATUSES, monthKeyJakarta, parseHours, summarizeHours, todayJakartaKey } from "@/lib/constants";
+import {
+  ACTIVE_SLOT_STATUSES,
+  monthKeyJakarta,
+  nowInJakarta,
+  parseHours,
+  summarizeHours,
+  timeToMinutes,
+  todayJakartaKey,
+} from "@/lib/constants";
 import { jsonError, requireAdmin } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +27,7 @@ export async function GET(request: Request) {
 
   const today = todayJakartaKey();
   const month = today.slice(0, 7);
+  const { minutes: nowMinutes } = nowInJakarta();
 
   const bookings = await prisma.booking.findMany({
     where: { dealerId },
@@ -26,8 +35,31 @@ export async function GET(request: Request) {
     include: { motorcycle: true, service: true },
   });
 
-  const activeToday = bookings.filter((b) => b.date === today && ACTIVE_BAY_STATUSES.includes(b.status));
+  const activeToday = bookings.filter((b) => b.date === today && ACTIVE_SLOT_STATUSES.includes(b.status));
   const pendingBookings = bookings.filter((b) => b.status === "PENDING");
+
+  // Slot yang sedang terpakai pada jam sekarang (WIB): booking aktif yang rentangnya mencakup waktu sekarang.
+  const usedSlotsNow = activeToday.filter((b) => {
+    const start = timeToMinutes(b.timeSlot);
+    const end = start + Math.max(15, b.durationMinutes || b.service.durationMinutes);
+    return start <= nowMinutes && nowMinutes < end;
+  }).length;
+
+  // Puncak slot terpakai sepanjang hari ini (sweep line agar servis berurutan tidak dihitung bersamaan).
+  const events: Array<{ t: number; delta: number }> = [];
+  for (const b of activeToday) {
+    const start = timeToMinutes(b.timeSlot);
+    const end = start + Math.max(15, b.durationMinutes || b.service.durationMinutes);
+    events.push({ t: start, delta: 1 });
+    events.push({ t: end, delta: -1 });
+  }
+  events.sort((a, b) => (a.t === b.t ? a.delta - b.delta : a.t - b.t));
+  let running = 0;
+  let peakUsedSlotsToday = 0;
+  for (const event of events) {
+    running += event.delta;
+    if (running > peakUsedSlotsToday) peakUsedSlotsToday = running;
+  }
 
   return NextResponse.json(
     {
@@ -38,7 +70,7 @@ export async function GET(request: Request) {
         city: dealer.city,
         address: dealer.address,
         phone: dealer.phone,
-        totalBays: dealer.totalBays,
+        slotCapacity: dealer.slotCapacity,
         hoursSummary: summarizeHours(dealer.hoursJson),
         hours: parseHours(dealer.hoursJson),
       },
@@ -48,9 +80,10 @@ export async function GET(request: Request) {
         totalBookings: bookings.length,
         monthBookings: bookings.filter((b) => monthKeyJakarta(b.createdAt) === month).length,
         todayBookings: bookings.filter((b) => b.date === today).length,
-        usedBaysToday: activeToday.length,
-        totalBays: dealer.totalBays,
-        remainingBaysToday: Math.max(0, dealer.totalBays - activeToday.length),
+        usedSlotsNow,
+        slotCapacity: dealer.slotCapacity,
+        remainingSlotsNow: Math.max(0, dealer.slotCapacity - usedSlotsNow),
+        peakUsedSlotsToday,
         pendingConfirmation: pendingBookings.length,
         pendingToday: pendingBookings.filter((b) => b.date === today).length,
         confirmedToday: bookings.filter((b) => b.date === today && b.status === "CONFIRMED").length,

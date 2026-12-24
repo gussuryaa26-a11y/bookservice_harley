@@ -33,7 +33,7 @@ const DEALERS = [
     phone: "021-3878 2167",
     latitude: -6.217464464885831,
     longitude: 106.77751025837058,
-    totalBays: 5,
+    slotCapacity: 5,
     hoursJson: weekHours({ 0: ["09:00", "15:00"], 1: ["09:00", "17:00"], 2: ["09:00", "17:00"], 3: ["09:00", "17:00"], 4: ["09:00", "17:00"], 5: ["09:00", "17:00"], 6: ["09:00", "15:00"] }),
     workshopNote: "Bengkel: Sen–Jum 09.00–17.00 · Sab–Min 09.00–15.00",
   },
@@ -48,7 +48,7 @@ const DEALERS = [
     phone: "021-2289 7910",
     latitude: -6.2424664,
     longitude: 106.8636189,
-    totalBays: 6,
+    slotCapacity: 6,
     hoursJson: weekHours({ 0: ["07:00", "16:00"], 1: ["09:00", "18:00"], 2: ["09:00", "18:00"], 3: ["09:00", "18:00"], 4: ["09:00", "18:00"], 5: ["09:00", "18:00"], 6: ["07:00", "16:00"] }),
     workshopNote: "Showroom: Sen–Jum 09.00–18.00 · Sab–Min 07.00–16.00",
   },
@@ -63,7 +63,7 @@ const DEALERS = [
     phone: "022-2052 2988",
     latitude: -6.9046324,
     longitude: 107.6048396,
-    totalBays: 4,
+    slotCapacity: 4,
     hoursJson: weekHours({}, ["09:00", "17:00"]),
     workshopNote: "Bengkel: setiap hari 09.00–17.00",
   },
@@ -78,7 +78,7 @@ const DEALERS = [
     phone: "0271-624159",
     latitude: -7.6044362,
     longitude: 110.8129398,
-    totalBays: 3,
+    slotCapacity: 3,
     hoursJson: weekHours({ 0: ["09:00", "14:00"], 1: null, 2: ["09:00", "16:00"], 3: ["09:00", "16:00"], 4: ["09:00", "16:00"], 5: ["09:00", "16:00"], 6: ["09:00", "15:00"] }),
     workshopNote: "Bengkel tutup setiap Senin · Sel–Jum 09.00–16.00 · Sab 09.00–15.00 · Min 09.00–14.00",
   },
@@ -93,7 +93,7 @@ const DEALERS = [
     phone: "0361-703839",
     latitude: -8.7780823,
     longitude: 115.1690454,
-    totalBays: 4,
+    slotCapacity: 4,
     hoursJson: weekHours({}, ["09:00", "18:00"]),
     workshopNote: "Bengkel: setiap hari 09.00–18.00",
   },
@@ -108,7 +108,7 @@ const DEALERS = [
     phone: "031-3597 2000",
     latitude: -7.2858379,
     longitude: 112.6997136,
-    totalBays: 5,
+    slotCapacity: 5,
     hoursJson: weekHours({ 0: ["07:00", "15:00"], 1: ["09:00", "17:00"], 2: ["09:00", "17:00"], 3: ["09:00", "17:00"], 4: ["09:00", "17:00"], 5: ["09:00", "17:00"], 6: ["09:00", "15:00"] }),
     workshopNote: "Bengkel: Sen–Jum 09.00–17.00 · Sab 09.00–15.00 · Min 07.00–15.00",
   },
@@ -134,6 +134,7 @@ const MOTORCYCLES = [
 ];
 
 const servicePrice = new Map(SERVICES.map((s) => [s.id, s.price]));
+const serviceDuration = new Map(SERVICES.map((s) => [s.id, s.durationMinutes]));
 const motorMileage = new Map(MOTORCYCLES.map((m) => [m.id, m.mileage]));
 
 type SeedBooking = {
@@ -166,6 +167,7 @@ async function seedBooking(b: SeedBooking) {
       serviceId: b.serviceId,
       date: b.date,
       timeSlot: b.timeSlot,
+      durationMinutes: serviceDuration.get(b.serviceId) ?? 60,
       status: b.status,
       statusReason: b.statusReason ?? null,
       notes: b.notes ?? null,
@@ -213,7 +215,7 @@ async function main() {
 
   console.log("Seeding booking...");
   const seeds: SeedBooking[] = [
-    // ---------- INDOMOBIL JAKARTA (6 bay) ----------
+    // ---------- INDOMOBIL JAKARTA (kapasitas 6 slot) ----------
     { ...RAKA, code: "HD-0001", motorcycleId: "moto-raka-street-glide", dealerId: "indomobil-jakarta", serviceId: "general-service", date: today, timeSlot: "09:00", status: "IN_PROGRESS", createdAt: daysAgo(2), confirmedAt: daysAgo(1), startedAt: hoursAgo(2), notes: "Suara mesin sedikit kasar saat dingin." },
     { ...RAKA, code: "HD-0002", motorcycleId: "moto-raka-pan-america", dealerId: "indomobil-jakarta", serviceId: "brake-service", date: today, timeSlot: "10:00", status: "CONFIRMED", createdAt: daysAgo(1), confirmedAt: hoursAgo(20) },
     { ...ARIF, code: "HD-0003", motorcycleId: "moto-arif-sportster", dealerId: "indomobil-jakarta", serviceId: "diagnostic", date: today, timeSlot: "13:00", status: "PENDING", createdAt: hoursAgo(5), statusReason: "Menunggu pengecekan ketersediaan suku cadang oleh service advisor." },
@@ -225,29 +227,29 @@ async function main() {
     { ...RAKA, code: "HD-0009", motorcycleId: "moto-raka-street-glide", dealerId: "indomobil-jakarta", serviceId: "general-service", date: addDaysKey(today, -180), timeSlot: "10:00", status: "COMPLETED", createdAt: daysAgo(185), confirmedAt: daysAgo(184), startedAt: daysAgo(180), completedAt: daysAgo(180) },
     { ...RAKA, code: "HD-0011", motorcycleId: "moto-raka-pan-america", dealerId: "indomobil-jakarta", serviceId: "general-service", date: addDaysKey(today, -95), timeSlot: "13:00", status: "COMPLETED", createdAt: daysAgo(100), confirmedAt: daysAgo(99), startedAt: daysAgo(95), completedAt: daysAgo(95) },
 
-    // ---------- ANAK ELANG JAKARTA (5 bay) ----------
+    // ---------- ANAK ELANG JAKARTA (kapasitas 5 slot) ----------
     { ...FAJAR, code: "HD-0012", motorcycleId: "moto-fajar-panamerica", dealerId: "anak-elang-jakarta", serviceId: "general-service", date: today, timeSlot: "09:00", status: "IN_PROGRESS", createdAt: daysAgo(1), confirmedAt: daysAgo(1), startedAt: hoursAgo(1) },
     { ...ANDI, code: "HD-0013", motorcycleId: "moto-andi-fatboy", dealerId: "anak-elang-jakarta", serviceId: "stage1", date: today, timeSlot: "11:00", status: "CONFIRMED", createdAt: daysAgo(1), confirmedAt: hoursAgo(22) },
     { ...FAJAR, code: "HD-0014", motorcycleId: "moto-fajar-panamerica", dealerId: "anak-elang-jakarta", serviceId: "diagnostic", date: addDaysKey(today, 1), timeSlot: "10:00", status: "CONFIRMED", createdAt: hoursAgo(12), confirmedAt: hoursAgo(11) },
 
-    // ---------- SILIWANGI BANDUNG (4 bay) ----------
+    // ---------- SILIWANGI BANDUNG (kapasitas 4 slot) ----------
     { ...SINTA, code: "HD-0015", motorcycleId: "moto-sinta-streetbob", dealerId: "siliwangi-bandung", serviceId: "general-service", date: today, timeSlot: "10:00", status: "CONFIRMED", createdAt: daysAgo(1), confirmedAt: daysAgo(1) },
     { ...ANDI, code: "HD-0016", motorcycleId: "moto-andi-fatboy", dealerId: "siliwangi-bandung", serviceId: "diagnostic", date: today, timeSlot: "14:00", status: "IN_PROGRESS", createdAt: daysAgo(1), confirmedAt: daysAgo(1), startedAt: hoursAgo(2) },
     { ...ANDI, code: "HD-0017", motorcycleId: "moto-andi-fatboy", dealerId: "siliwangi-bandung", serviceId: "tire-replacement", date: addDaysKey(today, 2), timeSlot: "09:00", status: "PENDING", statusReason: "Ban belakang ukuran yang diminta sedang tidak tersedia.", createdAt: hoursAgo(6) },
     { ...SINTA, code: "HD-0018", motorcycleId: "moto-sinta-streetbob", dealerId: "siliwangi-bandung", serviceId: "general-service", date: addDaysKey(today, -200), timeSlot: "10:00", status: "COMPLETED", createdAt: daysAgo(205), confirmedAt: daysAgo(204), startedAt: daysAgo(200), completedAt: daysAgo(200) },
     { ...FAJAR, code: "HD-0019", motorcycleId: "moto-fajar-panamerica", dealerId: "siliwangi-bandung", serviceId: "brake-service", date: addDaysKey(today, 1), timeSlot: "11:00", status: "CONFIRMED", createdAt: hoursAgo(15), confirmedAt: hoursAgo(14) },
 
-    // ---------- KALIMAS SOLO BARU (3 bay) ----------
+    // ---------- KALIMAS SOLO BARU (kapasitas 3 slot) ----------
     { ...SINTA, code: "HD-0020", motorcycleId: "moto-sinta-streetbob", dealerId: "kalimas-solo-baru", serviceId: "general-service", date: today, timeSlot: "10:00", status: "IN_PROGRESS", createdAt: daysAgo(2), confirmedAt: daysAgo(1), startedAt: hoursAgo(2) },
     { ...ANDI, code: "HD-0021", motorcycleId: "moto-andi-fatboy", dealerId: "kalimas-solo-baru", serviceId: "brake-service", date: addDaysKey(today, 3), timeSlot: "10:00", status: "PENDING", statusReason: "Kampas rem yang sesuai belum tersedia di dealer.", createdAt: hoursAgo(10) },
     { ...FAJAR, code: "HD-0022", motorcycleId: "moto-fajar-panamerica", dealerId: "kalimas-solo-baru", serviceId: "general-service", date: addDaysKey(today, 4), timeSlot: "11:00", status: "CONFIRMED", createdAt: hoursAgo(9), confirmedAt: hoursAgo(8) },
 
-    // ---------- SARANA BALI (4 bay) ----------
+    // ---------- SARANA BALI (kapasitas 4 slot) ----------
     { ...ANDI, code: "HD-0023", motorcycleId: "moto-andi-fatboy", dealerId: "sarana-bali", serviceId: "general-service", date: addDaysKey(today, -1), timeSlot: "09:00", status: "COMPLETED", createdAt: daysAgo(2), confirmedAt: daysAgo(2), startedAt: daysAgo(1), completedAt: hoursAgo(4) },
     { ...FAJAR, code: "HD-0024", motorcycleId: "moto-fajar-panamerica", dealerId: "sarana-bali", serviceId: "tire-replacement", date: today, timeSlot: "11:00", status: "CONFIRMED", createdAt: daysAgo(1), confirmedAt: daysAgo(1) },
     { ...SINTA, code: "HD-0025", motorcycleId: "moto-sinta-streetbob", dealerId: "sarana-bali", serviceId: "stage1", date: addDaysKey(today, 3), timeSlot: "10:00", status: "CANCELLED", statusReason: "Paket Stage 1 tidak dapat diadakan di dealer ini untuk sementara waktu.", createdAt: hoursAgo(7), cancelledAt: hoursAgo(3) },
 
-    // ---------- PLAZA SURABAYA (5 bay) ----------
+    // ---------- PLAZA SURABAYA (kapasitas 5 slot) ----------
     { ...ANDI, code: "HD-0026", motorcycleId: "moto-andi-fatboy", dealerId: "plaza-surabaya", serviceId: "general-service", date: today, timeSlot: "09:00", status: "PENDING", statusReason: "Oli yang diminta sedang kosong; menunggu ketersediaan dari pemasok.", createdAt: daysAgo(1), notes: "Minta pakai oli full synthetic." },
     { ...FAJAR, code: "HD-0027", motorcycleId: "moto-fajar-panamerica", dealerId: "plaza-surabaya", serviceId: "diagnostic", date: today, timeSlot: "11:00", status: "IN_PROGRESS", createdAt: daysAgo(1), confirmedAt: daysAgo(1), startedAt: hoursAgo(2) },
     { ...FAJAR, code: "HD-0028", motorcycleId: "moto-fajar-panamerica", dealerId: "plaza-surabaya", serviceId: "tire-replacement", date: today, timeSlot: "14:00", status: "CONFIRMED", createdAt: hoursAgo(18), confirmedAt: hoursAgo(17) },

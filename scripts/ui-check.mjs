@@ -233,6 +233,7 @@ await run("Logout Dimas → login admin (Indomobil, PIN 1234) → /admin", async
   await page.getByRole("button", { name: /masuk ke dashboard dealer/i }).click();
   await page.waitForURL("**/admin");
   await page.getByRole("heading", { name: /indomobil harley-davidson/i }).waitFor();
+  await page.getByRole("heading", { name: /7 hari ke depan/i }).waitFor();
   await page.waitForTimeout(900);
   await shot(page, "sys-admin-overview.png", true);
 });

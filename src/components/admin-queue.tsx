@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Inbox, Search, X } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
-import { formatDateShort, formatDateTime, formatRupiah, STATUS_LABELS, STATUS_ORDER, todayJakartaKey } from "@/lib/constants";
+import { formatDateShort, formatDateTime, formatRupiah, getServiceEndTime, STATUS_LABELS, STATUS_ORDER, todayJakartaKey } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const SORT_PRIORITY: Record<string, number> = {
@@ -17,7 +17,7 @@ const SORT_PRIORITY: Record<string, number> = {
 };
 
 function statusSubtext(booking: BookingApiItem, today: string): string | null {
-  if (booking.status === "PENDING") return booking.statusReason || "Menunggu keputusan dealer";
+  if (booking.status === "PENDING") return booking.statusReason || "Menunggu keputusan dealer · slot sudah dipesan";
   if (booking.status === "CANCELLED") return booking.statusReason ? `Alasan: ${booking.statusReason}` : "Dibatalkan";
   if (booking.status === "CONFIRMED" && booking.date <= today) return "Rider dijadwalkan datang — siap dimulai";
   if (booking.status === "IN_PROGRESS") return booking.startedAt ? `Mulai ${formatDateTime(booking.startedAt)}` : "Sedang dikerjakan";
@@ -166,7 +166,8 @@ export function AdminQueue({ bookings, dealerId, dealerName }: { bookings: Booki
                         </td>
                         <td className="whitespace-nowrap px-[var(--space-m)] py-[var(--space-s)]">
                           <p className="font-semibold text-ink">{formatDateShort(booking.date)}</p>
-                          <p className="mt-0.5 text-[length:var(--step--1)] text-ink-2">{booking.timeSlot} WIB</p>
+                          <p className="mt-0.5 text-[length:var(--step--1)] text-ink-2">{booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB</p>
+                          <p className="mt-0.5 text-[length:var(--step--2)] text-ink-3">Durasi {booking.durationMinutes} menit</p>
                           <p className="mt-0.5 text-[length:var(--step--2)] text-ink-3">Dibuat {formatDateTime(booking.createdAt, false)}</p>
                         </td>
                         <td className="max-w-[220px] px-[var(--space-m)] py-[var(--space-s)]">
@@ -198,7 +199,7 @@ export function AdminQueue({ bookings, dealerId, dealerName }: { bookings: Booki
                   </div>
                   <h3 className="mt-[var(--space-s)] font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">{booking.motorcycle.model} {booking.motorcycle.year}</h3>
                   <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">{booking.riderName} · {booking.service.name}</p>
-                  <p className="mt-1 text-[length:var(--step--1)] text-ink-3">{formatDateShort(booking.date)} · {booking.timeSlot} WIB · {formatRupiah(booking.estimatedTotal)}</p>
+                  <p className="mt-1 text-[length:var(--step--1)] text-ink-3">{formatDateShort(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB · {formatRupiah(booking.estimatedTotal)}</p>
                   {subtext && <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-3">{subtext}</p>}
                   <Link href={`/admin/order/${booking.id}`} className="btn btn-primary btn-block mt-[var(--space-m)]">
                     {["COMPLETED", "CANCELLED"].includes(booking.status) ? "Lihat detail" : "Kelola booking"} <ArrowRight size={15} aria-hidden="true" />

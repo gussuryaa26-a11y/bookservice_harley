@@ -20,8 +20,8 @@ import {
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession, useToast } from "@/components/providers";
-import { formatDateLong, formatDateShort, formatNumber, formatRupiah, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
-import type { AdminDashboardData } from "@/lib/types";
+import { formatDateLong, formatDateShort, formatNumber, formatRupiah, getServiceEndTime, SHOP_INFO, STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
+import type { AdminAvailabilityResponse, AdminDashboardData } from "@/lib/types";
 
 function DashboardSkeleton() {
   return (
@@ -43,6 +43,7 @@ function AdminOverview() {
   const { dealerId } = useSession();
   const { toast } = useToast();
   const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [slotRange, setSlotRange] = useState<AdminAvailabilityResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -59,13 +60,17 @@ function AdminOverview() {
       setError("");
       setAuthError(false);
       try {
-        const res = await fetch(`/api/admin/dashboard?dealerId=${encodeURIComponent(dealerId)}`, { headers, cache: "no-store" });
+        const [res, rangeRes] = await Promise.all([
+          fetch(`/api/admin/dashboard?dealerId=${encodeURIComponent(dealerId)}`, { headers, cache: "no-store" }),
+          fetch(`/api/admin/availability?dealerId=${encodeURIComponent(dealerId)}&days=7`, { headers, cache: "no-store" }),
+        ]);
         if (res.status === 401 || res.status === 403) {
           setAuthError(true);
           return;
         }
         if (!res.ok) throw new Error("gagal");
         setData((await res.json()) as AdminDashboardData);
+        setSlotRange(rangeRes.ok ? ((await rangeRes.json()) as AdminAvailabilityResponse) : null);
       } catch {
         if (silent) toast("Data dashboard gagal diperbarui. Data yang tampil mungkin belum terkini.", "error");
         else setError("Data dashboard belum bisa dimuat. Periksa koneksi Anda lalu coba lagi.");
@@ -130,7 +135,7 @@ function AdminOverview() {
   }
 
   const { kpis, dealer, bookings, today } = data;
-  const bayPct = kpis.totalBays > 0 ? Math.round((kpis.usedBaysToday / kpis.totalBays) * 100) : 0;
+  const slotPct = kpis.slotCapacity > 0 ? Math.round((kpis.usedSlotsNow / kpis.slotCapacity) * 100) : 0;
   const statusCounts = STATUS_ORDER.map((status) => ({ status, count: bookings.filter((b) => b.status === status).length }));
   const maxCount = Math.max(1, ...statusCounts.map((s) => s.count));
 
@@ -179,19 +184,19 @@ function AdminOverview() {
             <div className="card relative overflow-hidden p-[var(--space-m)]">
               <div className="absolute inset-x-0 top-0 h-[3px] bg-accent" aria-hidden="true" />
               <div className="flex items-start justify-between gap-[var(--space-s)]">
-                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Slot bay terpakai hari ini</dt>
+                <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-2">Slot terpakai saat ini</dt>
                 <Gauge size={20} className="shrink-0 text-accent-text" aria-hidden="true" />
               </div>
               <dd className="mt-[var(--space-s)] flex items-baseline gap-1 font-display font-extrabold leading-[0.85]">
-                <span className="text-[length:var(--step-7)]">{kpis.usedBaysToday}</span>
-                <span className="text-[length:var(--step-4)] text-ink-3">/ {kpis.totalBays}</span>
+                <span className="text-[length:var(--step-7)]">{kpis.usedSlotsNow}</span>
+                <span className="text-[length:var(--step-4)] text-ink-3">/ {kpis.slotCapacity}</span>
               </dd>
               <dd className="mt-[var(--space-s)]">
-                <div className="progress-track" role="progressbar" aria-label="Pemakaian bay hari ini" aria-valuemin={0} aria-valuemax={kpis.totalBays} aria-valuenow={kpis.usedBaysToday}>
-                  <div className="progress-fill" style={{ width: `${bayPct}%` }} />
+                <div className="progress-track" role="progressbar" aria-label="Pemakaian slot saat ini" aria-valuemin={0} aria-valuemax={kpis.slotCapacity} aria-valuenow={kpis.usedSlotsNow}>
+                  <div className="progress-fill" style={{ width: `${slotPct}%` }} />
                 </div>
                 <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
-                  <strong className="font-semibold text-ink">{kpis.remainingBaysToday}</strong> bay masih kosong · {kpis.confirmedToday} terkonfirmasi menunggu kedatangan
+                  <strong className="font-semibold text-ink">{kpis.remainingSlotsNow}</strong> slot kosong sekarang · puncak hari ini {kpis.peakUsedSlotsToday}/{kpis.slotCapacity} slot
                 </p>
               </dd>
             </div>
@@ -220,6 +225,65 @@ function AdminOverview() {
               </dd>
             </div>
           </dl>
+        </section>
+
+        <section className="mt-[var(--space-xl)]" aria-labelledby="slot-range-heading">
+          <div className="flex flex-wrap items-end justify-between gap-[var(--space-s)]">
+            <div>
+              <p className="eyebrow">Ketersediaan slot</p>
+              <h2 id="slot-range-heading" className="display-lg mt-[var(--space-2xs)]">7 hari ke depan</h2>
+              <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] text-ink-2">
+                Berdasarkan booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan) sesuai durasi masing-masing servis. Angka jam menunjukkan slot terpakai / kapasitas.
+              </p>
+            </div>
+            <p className="text-[length:var(--step--1)] text-ink-3">Kapasitas dealer: <strong className="font-semibold text-ink">{dealer.slotCapacity} slot bersamaan</strong></p>
+          </div>
+          {!slotRange ? (
+            <div className="mt-[var(--space-m)] grid gap-[var(--space-s)] sm:grid-cols-2 xl:grid-cols-7">
+              {[0, 1, 2, 3, 4, 5, 6].map((n) => <div key={n} className="skeleton h-[168px] w-full" />)}
+            </div>
+          ) : (
+            <ul className="mt-[var(--space-m)] grid gap-[var(--space-s)] sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+              {slotRange.dates.map((day, index) => {
+                const fullDay = !day.isClosed && day.slots.length > 0 && day.slots.every((slot) => !slot.available);
+                return (
+                  <li key={day.date} className="card flex flex-col p-[var(--space-s)]">
+                    <p className="text-[length:var(--step--2)] font-bold uppercase tracking-[0.08em] text-ink-3">
+                      {formatDateShort(day.date)}{index === 0 ? " · Hari ini" : ""}
+                    </p>
+                    {day.isClosed ? (
+                      <p className="mt-[var(--space-s)] font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none text-ink-3">Tutup</p>
+                    ) : (
+                      <>
+                        <p className="mt-[var(--space-xs)] flex items-baseline gap-1 font-display font-extrabold leading-none">
+                          <span className={`text-[length:var(--step-5)] ${day.remainingSlots === 0 ? "text-[color:var(--danger-text)]" : "text-accent-text"}`}>{day.remainingSlots}</span>
+                          <span className="text-[length:var(--step--1)] font-semibold text-ink-3">/ {day.slotCapacity} slot sisa</span>
+                        </p>
+                        <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] leading-snug text-ink-2">
+                          {day.activeBookings} booking aktif · puncak {day.peakUsedSlots} slot
+                        </p>
+                        <p className="mt-0.5 text-[length:var(--step--2)] leading-snug text-ink-3">
+                          {day.pendingBookings} pending · {day.confirmedBookings} terkonfirmasi · {day.inProgressBookings} dikerjakan
+                        </p>
+                        {fullDay && <p className="mt-[var(--space-2xs)] text-[length:var(--step--2)] font-bold uppercase tracking-[0.06em] text-[color:var(--danger-text)]">Semua slot penuh</p>}
+                        <div className="mt-auto flex flex-wrap gap-1 border-t border-line pt-[var(--space-xs)]">
+                          {day.hourly.map((block) => (
+                            <span
+                              key={block.hour}
+                              className={`px-1.5 py-0.5 font-mono text-[10px] leading-none ${block.full ? "bg-[color:var(--danger-bg)] text-[color:var(--danger-text)]" : "bg-base text-ink-2"}`}
+                              title={`${block.hour}–${block.endHour}: ${block.used}/${day.slotCapacity} slot terpakai`}
+                            >
+                              {block.hour.slice(0, 2)} {block.used}/{day.slotCapacity}
+                            </span>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         <div className="mt-[var(--space-xl)] grid gap-[var(--space-l)] lg:grid-cols-12">
@@ -252,7 +316,7 @@ function AdminOverview() {
                       <div className="flex min-w-0 items-start gap-[var(--space-s)]">
                         <span className="mt-0.5 inline-flex w-[74px] shrink-0 flex-col">
                           <span className="font-mono text-[length:var(--step--1)] font-semibold text-ink">{booking.code}</span>
-                          <span className="mt-0.5 text-[length:var(--step--2)] text-ink-3">{booking.timeSlot} WIB</span>
+                          <span className="mt-0.5 text-[length:var(--step--2)] text-ink-3">{booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)}</span>
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-[var(--space-2xs)]">
@@ -302,7 +366,7 @@ function AdminOverview() {
                   { href: "/admin/antrean", icon: ClipboardList, title: "Antrean booking", text: `${bookings.length} booking tercatat` },
                   { href: "/admin/antrean?status=PENDING", icon: Clock, title: "Menunggu konfirmasi", text: `${kpis.pendingConfirmation} booking perlu keputusan dealer` },
                   { href: "/admin/antrean?status=IN_PROGRESS", icon: Wrench, title: "Sedang dikerjakan", text: `${kpis.inProgress} booking sedang dikerjakan` },
-                  { href: `/dealer?dealer=${dealer.id}`, icon: MapPin, title: "Peta dealer", text: "Lihat profil & sisa bay" },
+                  { href: `/dealer?dealer=${dealer.id}`, icon: MapPin, title: "Peta dealer", text: "Lihat profil & sisa slot" },
                 ].map((item, index) => {
                   const Icon = item.icon;
                   return (

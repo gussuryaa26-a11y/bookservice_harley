@@ -30,6 +30,7 @@ import {
   formatDateLong,
   formatRupiah,
   getDayHours,
+  getServiceEndTime,
   isValidDateKey,
   summarizeHours,
   todayJakartaKey,
@@ -80,12 +81,16 @@ class BookingMapBoundary extends Component<{ children: ReactNode; onRetry: () =>
 
 interface DealerAvailability {
   date: string;
-  totalBays: number;
-  usedBays: number;
-  remainingBays: number;
+  serviceId: string | null;
+  serviceName: string | null;
+  durationMinutes: number;
+  slotCapacity: number;
+  activeBookings: number;
+  peakUsedSlots: number;
+  remainingSlots: number;
   isClosed: boolean;
   hours: [string, string] | null;
-  slots: Array<{ time: string; booked: number; available: boolean }>;
+  slots: Array<{ time: string; endTime: string; booked: number; remaining: number; available: boolean }>;
 }
 
 const STEP_LABELS = ["Motor & Dealer", "Layanan & Jadwal", "Konfirmasi"];
@@ -220,9 +225,10 @@ function BookingWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, reloadKey]);
 
-  /* ---------- Ketersediaan bay per dealer & tanggal ---------- */
+  /* ---------- Ketersediaan slot per dealer, tanggal, & durasi layanan ---------- */
+  const availabilityServiceId = selectedService?.id ?? "";
   useEffect(() => {
-    if (!dealerId || !isValidDateKey(date)) {
+    if (!dealerId || !isValidDateKey(date) || !availabilityServiceId) {
       setAvailability(null);
       setAvailabilityLoading(false);
       setAvailabilityError("");
@@ -231,7 +237,7 @@ function BookingWizard() {
     const controller = new AbortController();
     setAvailabilityLoading(true);
     setAvailabilityError("");
-    fetch(`/api/dealers/${dealerId}/availability?date=${date}`, { cache: "no-store", signal: controller.signal })
+    fetch(`/api/dealers/${dealerId}/availability?date=${date}&serviceId=${encodeURIComponent(availabilityServiceId)}`, { cache: "no-store", signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error("gagal");
         return (await res.json()) as DealerAvailability & { dealerName: string };
@@ -243,13 +249,13 @@ function BookingWizard() {
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setAvailability(null);
-        setAvailabilityError("Sisa bay dan slot jam belum bisa dimuat. Coba lagi.");
+        setAvailabilityError("Sisa slot dan pilihan jam belum bisa dimuat. Coba lagi.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setAvailabilityLoading(false);
       });
     return () => controller.abort();
-  }, [dealerId, date, availabilityReload]);
+  }, [dealerId, date, availabilityServiceId, availabilityReload]);
 
   useEffect(() => {
     if (result) resultHeadingRef.current?.focus();
@@ -390,9 +396,9 @@ function BookingWizard() {
                 Menunggu <span className="text-accent-text">konfirmasi dealer.</span>
               </h1>
               <p className="lead mt-[var(--space-m)] max-w-[60ch]">
-                Booking Anda sudah tercatat dengan status <strong>Pending</strong>. Admin dealer akan memeriksa ketersediaan suku
-                cadang dan slot, lalu memilih <strong>konfirmasi</strong>, <strong>tetap pending</strong>, atau{" "}
-                <strong>membatalkan</strong>. Pantau perubahan status di halaman booking.
+                Booking Anda sudah tercatat dengan status <strong>Pending</strong> dan <strong>slot sudah dipesan</strong> untuk
+                Anda. Admin dealer akan memeriksa ketersediaan suku cadang, lalu memilih <strong>konfirmasi</strong>,{" "}
+                <strong>tetap pending</strong>, atau <strong>membatalkan</strong>. Pantau perubahan status di halaman booking.
               </p>
 
               <div className="mt-[var(--space-l)] grid gap-px border border-line bg-line sm:grid-cols-3">
@@ -405,7 +411,7 @@ function BookingWizard() {
                   <p className="mt-[var(--space-2xs)] font-semibold leading-snug text-ink">
                     {formatDateLong(result.date)}
                     <br />
-                    {result.timeSlot} WIB
+                    {result.timeSlot}–{getServiceEndTime(result.timeSlot, result.durationMinutes)} WIB
                   </p>
                 </div>
                 <div className="bg-surface p-[var(--space-m)]">
@@ -640,7 +646,7 @@ function BookingWizard() {
                                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                           {recommended && <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em] text-[color:var(--success)]"><Star size={11} fill="currentColor" aria-hidden="true" /> Rekomendasi #{index + 1}</span>}
                                           {otherIsland && <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[color:var(--warning-text)]">Luar pulau</span>}
-                                          {distance !== null ? <span className="text-[10px] font-medium text-ink-3">± {formatDistanceKm(distance)} dari rumah</span> : <span className="text-[10px] text-ink-3">{dealer.totalBays} bay servis</span>}
+                                          {distance !== null ? <span className="text-[10px] font-medium text-ink-3">± {formatDistanceKm(distance)} dari rumah</span> : <span className="text-[10px] text-ink-3">kapasitas {dealer.slotCapacity} slot</span>}
                                         </span>
                                       </span>
                                     </span>
@@ -718,8 +724,8 @@ function BookingWizard() {
                       })}
                     </div>
                     <p className="mt-[var(--space-xs)] text-[length:var(--step--1)] leading-relaxed text-ink-3">
-                      Harga paket sudah termasuk jasa dan suku cadang standar. Ketersediaan suku cadang dikonfirmasi Admin Dealer
-                      setelah booking dikirim; temuan biaya tambahan selalu memerlukan persetujuan Anda.
+                      Harga paket adalah estimasi informasi. Ketersediaan suku cadang dan rincian biaya akhir dikonfirmasi
+                      Admin Dealer saat motor diperiksa di dealer.
                     </p>
                   </fieldset>
 
@@ -734,7 +740,7 @@ function BookingWizard() {
                       <div className="border border-line bg-base p-[var(--space-s)]">
                         <p className="font-semibold text-ink">{formatDateLong(date)}</p>
                         <p className="mt-1 text-[length:var(--step--1)] text-ink-2">
-                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} WIB · ${availability.remainingBays} dari ${availability.totalBays} bay kosong.` : "Jadwal belum tersedia."}
+                          {availabilityLoading ? "Memeriksa jadwal bengkel…" : availability?.isClosed ? "Bengkel tutup pada hari ini." : availability ? `Bengkel buka ${availability.hours?.[0]}–${availability.hours?.[1]} WIB · kapasitas ${availability.slotCapacity} slot bersamaan · durasi layanan ${availability.durationMinutes} menit.` : "Jadwal belum tersedia."}
                         </p>
                         {!availabilityLoading && availability?.isClosed && (
                           <div className="mt-[var(--space-xs)]">
@@ -758,16 +764,18 @@ function BookingWizard() {
 
                   <fieldset>
                     <legend className="field-label mb-[var(--space-2xs)]">3. Slot jam kedatangan</legend>
-                    <p id="slot-hint" className="field-hint mb-[var(--space-xs)]">Sisa bay dihitung dari booking berstatus aktif (terkonfirmasi atau sedang dikerjakan). Slot yang sudah penuh tidak dapat dipilih.</p>
+                    <p id="slot-hint" className="field-hint mb-[var(--space-xs)]">
+                      Pilihan jam mengikuti estimasi durasi servis {availability?.durationMinutes ?? selectedService?.durationMinutes ?? 0} menit. Sisa slot dihitung dari booking aktif (Pending, Terkonfirmasi, Sedang dikerjakan). Slot yang penuh tidak dapat dipilih.
+                    </p>
                     {availabilityLoading ? (
                       <div className="flex flex-wrap gap-[var(--space-2xs)]" role="status" aria-label="Memuat slot jam">
-                        {[0, 1, 2, 3, 4, 5].map((n) => <div key={n} className="skeleton h-11 w-[84px]" />)}
+                        {[0, 1, 2, 3, 4, 5].map((n) => <div key={n} className="skeleton h-[52px] w-[132px]" />)}
                       </div>
                     ) : availability && !availability.isClosed && availability.slots.length > 0 ? (
                       <>
-                        {availability.remainingBays === 0 && (
+                        {availability.slots.every((s) => !s.available) && (
                           <p className="mb-[var(--space-xs)] flex items-start gap-1.5 border-l-[3px] border-[color:var(--danger)] bg-[color:var(--danger-bg)] p-[var(--space-xs)] text-[length:var(--step--1)] text-[color:var(--danger-text)]" role="status">
-                            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua {availability.totalBays} bay di dealer ini sudah terpakai pada tanggal tersebut. Pilih tanggal lain atau kembali ke langkah 1 untuk mengganti dealer.
+                            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua slot pada tanggal ini sudah penuh. Pilih tanggal lain atau kembali ke langkah 1 untuk mengganti dealer.
                           </p>
                         )}
                         <div className="flex flex-wrap gap-[var(--space-2xs)]" role="group" aria-labelledby="slot-legend" aria-describedby="slot-hint">
@@ -776,18 +784,16 @@ function BookingWizard() {
                             const active = timeSlot === slot.time;
                             const full = !slot.available;
                             return (
-                              <button key={slot.time} type="button" className="chip min-w-[88px] font-mono text-[length:var(--step-0)]" aria-pressed={active} disabled={full} onClick={() => { setTimeSlot(slot.time); setSubmitError(""); }}>
-                                {slot.time} <span className="font-sans text-[length:var(--step--2)] font-medium opacity-70">{full ? "penuh" : `${Math.max(0, availability.totalBays - slot.booked)} bay`}</span>
+                              <button key={slot.time} type="button" className="chip min-w-[132px] flex-col items-start gap-0.5 py-1.5 font-mono text-[length:var(--step-0)]" aria-pressed={active} disabled={full} onClick={() => { setTimeSlot(slot.time); setSubmitError(""); }}>
+                                <span className={full ? "line-through opacity-70" : ""}>{slot.time}–{slot.endTime}</span>
+                                <span className={`font-sans text-[length:var(--step--2)] font-medium ${full ? "text-[color:var(--danger-text)]" : "opacity-70"}`}>{full ? "penuh" : `${slot.remaining} slot tersisa`}</span>
                               </button>
                             );
                           })}
                         </div>
-                        {availability.slots.every((s) => !s.available) && availability.remainingBays > 0 && (
-                          <p className="mt-[var(--space-xs)] field-error" role="status"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> Semua slot jam di tanggal ini penuh. Coba tanggal lain.</p>
-                        )}
                       </>
                     ) : !availability?.isClosed ? (
-                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih tanggal terlebih dahulu untuk melihat slot jam.</p>
+                      <p className="text-[length:var(--step--1)] text-ink-3">Pilih layanan dan tanggal terlebih dahulu untuk melihat slot jam.</p>
                     ) : (
                       <p className="text-[length:var(--step--1)] text-ink-3">Tidak ada slot karena bengkel tutup pada tanggal ini.</p>
                     )}
@@ -824,7 +830,7 @@ function BookingWizard() {
                         { label: "Motor", value: `${selectedMotor.model} ${selectedMotor.year}`, sub: `VIN ${selectedMotor.vin}${selectedMotor.plateNumber ? ` · ${selectedMotor.plateNumber}` : ""}` },
                         { label: "Dealer", value: selectedDealer.name, sub: `${selectedDealer.city} · ${selectedDealer.phone}` },
                         { label: "Layanan", value: selectedService.name, sub: `Harga paket · estimasi pengerjaan ± ${selectedService.durationMinutes} menit` },
-                        { label: "Jadwal", value: formatDateLong(date), sub: `Pukul ${timeSlot} WIB` },
+                        { label: "Jadwal", value: formatDateLong(date), sub: timeSlot ? `Pukul ${timeSlot}–${getServiceEndTime(timeSlot, selectedService.durationMinutes)} WIB (estimasi ${selectedService.durationMinutes} menit)` : "—" },
                       ].map((row) => (
                         <div key={row.label} className="grid gap-1 border-b border-line py-[var(--space-s)] sm:grid-cols-[140px_1fr] sm:gap-[var(--space-s)]">
                           <dt className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.08em] text-ink-3">{row.label}</dt>
@@ -854,7 +860,7 @@ function BookingWizard() {
 
                   <div className="border-l-[4px] border-accent bg-[color:var(--warning-bg)] p-[var(--space-s)] text-[color:var(--warning-text)]">
                     <p className="flex items-start gap-[var(--space-2xs)] text-[length:var(--step-0)] font-bold"><Clock size={19} className="mt-0.5 shrink-0" aria-hidden="true" /> Booking dikirim dengan status Pending.</p>
-                    <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">Admin dealer akan memeriksa ketersediaan suku cadang dan slot, lalu memilih <strong>konfirmasi</strong>, <strong>tetap pending</strong>, atau <strong>membatalkan</strong> booking. Anda akan melihat alasannya di halaman booking. Tidak ada pembayaran di muka.</p>
+                    <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">Slot Anda langsung dipesan dan kapasitas berkurang sejak booking dikirim. Admin dealer akan memeriksa ketersediaan suku cadang lalu memilih <strong>konfirmasi</strong>, <strong>tetap pending</strong>, atau <strong>membatalkan</strong> booking. Anda akan melihat alasannya di halaman booking. Tidak ada pembayaran di muka.</p>
                   </div>
 
                   <div className="flex flex-col-reverse gap-[var(--space-xs)] border-t border-line pt-[var(--space-m)] sm:flex-row sm:justify-between">
@@ -879,7 +885,7 @@ function BookingWizard() {
                 <dl className="mt-[var(--space-m)] flex flex-col gap-[var(--space-xs)] text-[length:var(--step--1)]">
                   <div className="flex items-start gap-[var(--space-2xs)]"><Bike size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Motor</dt><dd className="font-semibold text-ink">{selectedMotor ? `${selectedMotor.model} ${selectedMotor.year}` : "Belum dipilih"}</dd></div></div>
                   <div className="flex items-start gap-[var(--space-2xs)]"><MapPin size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Dealer</dt><dd className="font-semibold text-ink">{selectedDealer ? selectedDealer.shortName : "Belum dipilih"}</dd><dd className="text-ink-3">{selectedDealer?.city ?? "—"}</dd></div></div>
-                  <div className="flex items-start gap-[var(--space-2xs)]"><CalendarCheck size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Jadwal</dt><dd className="font-semibold text-ink">{formatDateLong(date)}{timeSlot ? ` · ${timeSlot} WIB` : ""}</dd></div></div>
+                  <div className="flex items-start gap-[var(--space-2xs)]"><CalendarCheck size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" /><div><dt className="text-ink-3">Jadwal</dt><dd className="font-semibold text-ink">{formatDateLong(date)}{timeSlot ? ` · ${timeSlot}–${getServiceEndTime(timeSlot, selectedService?.durationMinutes ?? 60)} WIB` : ""}</dd></div></div>
                 </dl>
                 <div className="mt-[var(--space-m)] border-t border-line pt-[var(--space-m)]">
                   <div className="flex items-baseline justify-between gap-[var(--space-s)]">

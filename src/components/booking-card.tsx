@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MapPin, ReceiptText, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
-import { formatDateShort, formatRupiah, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { formatDateShort, formatRupiah, getServiceEndTime, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 const PROGRESS_STEPS = ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED"];
@@ -30,7 +30,7 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
         <div className="flex items-start gap-[var(--space-2xs)]">
           <CalendarDays size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
           <dt className="sr-only">Jadwal</dt>
-          <dd className="font-medium text-ink">{formatDateShort(booking.date)} · {booking.timeSlot} WIB</dd>
+          <dd className="font-medium text-ink">{formatDateShort(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB</dd>
         </div>
         <div className="flex items-start gap-[var(--space-2xs)]">
           <MapPin size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
@@ -48,7 +48,7 @@ export function BookingCard({ booking }: { booking: BookingApiItem }) {
         <div className="mt-[var(--space-s)] border-l-[3px] border-accent bg-[color:var(--warning-bg)] p-[var(--space-xs)] text-[color:var(--warning-text)]">
           <p className="text-[length:var(--step--1)] font-bold uppercase tracking-[0.06em]">Menunggu keputusan dealer</p>
           <p className="mt-1 text-[length:var(--step--1)] leading-snug">
-            {booking.statusReason || "Admin dealer akan mengonfirmasi atau membatalkan booking sesuai ketersediaan suku cadang dan slot."}
+            {booking.statusReason || "Slot Anda sudah dipesan. Admin dealer akan mengonfirmasi atau membatalkan sesuai ketersediaan suku cadang."}
           </p>
         </div>
       )}

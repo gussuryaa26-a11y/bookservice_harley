@@ -5,7 +5,7 @@ import { DealerClient } from "./dealer-client";
 export const metadata: Metadata = {
   title: "Dealer Resmi",
   description:
-    "Temukan 6 dealer resmi Harley-Davidson di Indonesia melalui peta interaktif, lengkap dengan jam operasional dan sisa bay servis hari ini.",
+    "Temukan 6 dealer resmi Harley-Davidson di Indonesia melalui peta interaktif, lengkap dengan jam operasional dan sisa slot servis hari ini.",
 };
 
 export default function DealerPage() {

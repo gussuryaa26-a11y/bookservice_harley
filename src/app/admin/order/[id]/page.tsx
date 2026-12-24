@@ -21,7 +21,7 @@ import {
 import { RoleGate } from "@/components/role-gate";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession, useToast } from "@/components/providers";
-import { formatDateLong, formatDateTime, formatRupiah, SHOP_INFO, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
+import { formatDateLong, formatDateTime, formatRupiah, getServiceEndTime, SHOP_INFO, STATUS_HINTS, STATUS_LABELS } from "@/lib/constants";
 import type { BookingApiItem } from "@/lib/types";
 
 function OrderSkeleton() {
@@ -126,9 +126,9 @@ function OrderContent() {
       cancelDialogRef.current?.close();
       if (target === "CONFIRMED") {
         setReason("");
-        toast("Booking dikonfirmasi. Slot bay sekarang terkunci untuk rider.", "success");
+        toast("Booking dikonfirmasi. Slot sudah dipesan untuk rider.", "success");
       } else if (target === "PENDING") {
-        toast(booking.status === "PENDING" ? "Alasan pending diperbarui." : "Booking ditetapkan Pending dan bay dilepas.", "success");
+        toast(booking.status === "PENDING" ? "Alasan pending diperbarui." : "Booking ditetapkan Pending. Slot tetap dipesan untuk rider.", "success");
       } else {
         toast("Booking dibatalkan. Rider dapat melihat alasannya.", "success");
       }
@@ -248,7 +248,7 @@ function OrderContent() {
               <h1 className="display-xl mt-[var(--space-s)]">{booking.service.name}</h1>
               <p className="mt-[var(--space-s)] flex flex-wrap items-center gap-x-[var(--space-s)] gap-y-1 text-[length:var(--step--1)] text-ink-2">
                 <span className="font-semibold text-ink">{booking.riderName}</span>
-                <span>{formatDateLong(booking.date)} · {booking.timeSlot} WIB</span>
+                <span>{formatDateLong(booking.date)} · {booking.timeSlot}–{getServiceEndTime(booking.timeSlot, booking.durationMinutes)} WIB ({booking.durationMinutes} menit)</span>
                 <span>{booking.motorcycle.model} {booking.motorcycle.year}{booking.motorcycle.plateNumber ? ` · ${booking.motorcycle.plateNumber}` : ""}</span>
               </p>
             </div>
@@ -317,7 +317,7 @@ function OrderContent() {
                   <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-s)] border-l-[3px] border-[color:var(--info-text)] bg-[color:var(--info-bg)] p-[var(--space-s)] text-[color:var(--info-text)]">
                     <Clock size={21} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <p className="font-semibold">Booking terkonfirmasi dan slot bay sudah terkunci.</p>
+                      <p className="font-semibold">Booking terkonfirmasi. Slot sudah dipesan sejak booking dibuat.</p>
                       <p className="mt-[var(--space-2xs)] text-[length:var(--step--1)] leading-relaxed">
                         {confirmedAt ? `Dikonfirmasi pada ${confirmedAt}. ` : ""}Saat rider tiba dan motor diambil untuk dikerjakan, tekan <strong>Mulai dikerjakan</strong> agar status rider ikut berubah.
                       </p>
@@ -339,8 +339,8 @@ function OrderContent() {
                     <h3 className="font-display text-[length:var(--step-2)] font-extrabold uppercase leading-none">{isPending ? "Keputusan dealer" : "Ubah atau batalkan booking"}</h3>
                     <p className="mt-[var(--space-2xs)] max-w-[64ch] text-[length:var(--step--1)] leading-relaxed text-ink-2">
                       {isPending
-                        ? "Periksa ketersediaan suku cadang dan kapasitas bay. Konfirmasi akan mengunci slot; Pending menahan booking tanpa memakai bay; Batalkan jika layanan tidak dapat dipenuhi."
-                        : "Selama pengerjaan belum dimulai, booking masih dapat ditetapkan Pending (bay dilepas) atau dibatalkan. Alasan akan ditampilkan ke rider."}
+                        ? "Periksa ketersediaan suku cadang. Konfirmasi menandai booking siap dikerjakan; Pending menahan booking dengan slot tetap dipesan; Batalkan jika layanan tidak dapat dipenuhi dan slot dilepas."
+                        : "Selama pengerjaan belum dimulai, booking masih dapat ditetapkan Pending (slot tetap dipesan) atau dibatalkan (slot dilepas). Alasan akan ditampilkan ke rider."}
                     </p>
                     <div className="field mt-[var(--space-m)]">
                       <label htmlFor="decision-reason">Alasan pending / pembatalan <span className="optional">(wajib untuk pembatalan, opsional untuk pending)</span></label>

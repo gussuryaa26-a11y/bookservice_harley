@@ -9,25 +9,29 @@ Sistem ini **tidak** memiliki persetujuan pengguna, estimasi biaya tambahan, cat
 ## 1. Alur booking & status
 
 ```text
-Rider submit booking → PENDING (Menunggu konfirmasi dealer; belum memakai bay)
+Rider submit booking → PENDING (Menunggu konfirmasi dealer; slot langsung dipesan)
 Admin Dealer memilih:
-   ├── CONFIRMED      → bay & slot terkunci (kapasitas dicek ulang)
-   ├── PENDING        → ditahan, alasan opsional (mis. suku cadang belum tersedia)
-   └── CANCELLED      → final, alasan wajib, bay dilepas
+   ├── CONFIRMED      → siap dikerjakan pada slot yang sudah dipesan
+   ├── PENDING        → ditahan, alasan opsional; slot TETAP dipesan untuk rider
+   └── CANCELLED      → final, alasan wajib, slot dilepas
 
 CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) → COMPLETED (Selesai)
 ```
 
-| Status | Label | Memakai bay? | Aksi Admin |
+| Status | Label | Memakai slot? | Aksi Admin |
 |---|---|---|---|
-| `PENDING` | Menunggu konfirmasi | Tidak | Konfirmasi booking · Simpan alasan pending · Batalkan booking |
+| `PENDING` | Menunggu konfirmasi | Ya | Konfirmasi booking · Simpan alasan pending · Batalkan booking |
 | `CONFIRMED` | Terkonfirmasi | Ya | Mulai dikerjakan · Tetapkan pending · Batalkan booking |
 | `IN_PROGRESS` | Sedang dikerjakan | Ya | Selesaikan servis |
 | `COMPLETED` | Selesai | Tidak | Final |
 | `CANCELLED` | Dibatalkan | Tidak | Final (alasan wajib) |
 
-- `PENDING → CONFIRMED` memeriksa kapasitas bay & slot; jika penuh ditolak (`409`).
-- `CONFIRMED → PENDING / CANCELLED` hanya sebelum dikerjakan; bay otomatis dilepas.
+- **Kapasitas slot berbasis waktu servis:** setiap booking menempati 1 slot selama rentang `[jam mulai, jam mulai + durationMinutes layanan]`. Dealer punya `slotCapacity` slot bersamaan (bukan lagi “bay”).
+- Slot mulai `HH:mm` tersedia bila jumlah booking aktif (`PENDING`, `CONFIRMED`, `IN_PROGRESS`) yang rentang waktunya bertumpuk < `slotCapacity`. Jika penuh, booking ditolak `409` — baik di UI maupun server (dicek dalam transaksi).
+- Setelah servis selesai, slot bisa dipakai booking di jam berikutnya.
+- **Pilihan jam realistis:** jam mulai dibuat tiap 30 menit dari jam buka dan harus selesai sebelum/tepat saat dealer tutup, mengikuti durasi layanan (Diagnosa 60 mnt, Servis Rem/Ganti Ban 90 mnt, Servis Berkala 120 mnt, Stage 1 180 mnt). Contoh: dealer buka 09:00–17:00, layanan 120 menit → pilihan mulai 09:00 s.d. 15:00.
+- `PENDING → CONFIRMED` tidak mengecek kapasitas ulang karena slot sudah dipesan sejak PENDING.
+- `CONFIRMED → PENDING` tidak melepas slot; `CANCELLED` melepas slot.
 - Setelah `IN_PROGRESS`, satu-satunya aksi adalah **Selesaikan servis**.
 - Booking rider: tab **Aktif** berisi `PENDING`, `IN_PROGRESS`, dan `CONFIRMED` dengan tanggal ≥ hari ini; tab **Riwayat** berisi `COMPLETED`, `CANCELLED`, dan `CONFIRMED` yang tanggalnya sudah lewat.
 - Harga paket ditampilkan sebagai **estimasi informasi**, bukan tagihan final.
@@ -52,7 +56,7 @@ CONFIRMED → IN_PROGRESS (Sedang dikerjakan, saat rider tiba & motor diambil) �
 - **Booking Saya** (`/rider/booking`) — tab **Aktif** dan **Riwayat**; detail booking menampilkan status umum (Menunggu konfirmasi → Terkonfirmasi → Sedang dikerjakan → Selesai), alasan pending/pembatalan, ringkasan, dan kontak dealer. Tanpa linimasa work order, catatan teknisi, atau persetujuan.
 
 ### Dashboard Admin Dealer
-- **Ringkasan Dealer** (`/admin`) — KPI: total booking masuk, slot bay terpakai hari ini, perlu konfirmasi dealer, sedang dikerjakan; daftar **Perlu Tindakan** (Pending, Confirmed yang sudah tiba/lewat tanggal, Sedang dikerjakan); distribusi 5 status; akses cepat; info dealer.
+- **Ringkasan Dealer** (`/admin`) — KPI: total booking masuk, **slot terpakai saat ini** / `slotCapacity`, **sisa slot saat ini**, perlu konfirmasi dealer, sedang dikerjakan; bagian **Ketersediaan slot 7 hari ke depan** (per tanggal: booking aktif, puncak slot terpakai, sisa slot, komposisi Pending/Terkonfirmasi/Dikerjakan, dan rincian blok jam); daftar **Perlu Tindakan**; distribusi 5 status; akses cepat; info dealer.
 - **Antrean Booking** (`/admin/antrean`) — tabel/kartu semua booking, filter 5 status + pencarian tersimpan di URL.
 - **Detail Booking** (`/admin/order/:id`) — info pelanggan/motor, ringkasan harga paket, dan panel aksi sesuai status (Konfirmasi / Pending / Batalkan / Mulai dikerjakan / Selesaikan).
 - **Peta Dealer** (`/dealer`).
@@ -76,7 +80,7 @@ Klik kartu akun demo di halaman login untuk mengisi otomatis. Tanggal demo relat
 
 ## 4. Dealer resmi yang tercantum
 
-| # | Dealer | Kota | Pulau | Bay | Jam bengkel (ringkas) | Telepon |
+| # | Dealer | Kota | Pulau | Kapasitas slot | Jam bengkel (ringkas) | Telepon |
 |---|---|---|---|---|---|---|
 | 1 | Anak Elang Harley-Davidson of Jakarta | Jakarta Barat | Jawa | 5 | Sen–Jum 09–17 · Sab–Min 09–15 | 021-3878 2167 |
 | 2 | Indomobil Harley-Davidson of Jakarta | Jakarta Timur | Jawa | 6 | Sen–Jum 09–18 · Sab–Min 07–16 | 021-2289 7910 |
@@ -85,7 +89,7 @@ Klik kartu akun demo di halaman login untuk mengisi otomatis. Tanggal demo relat
 | 5 | Sarana Harley-Davidson of Bali | Jimbaran, Badung | Bali | 4 | Setiap hari 09–18 | 0361-703839 |
 | 6 | Plaza Harley-Davidson of Surabaya | Surabaya | Jawa | 5 | Sen–Jum 09–17 · Sab 09–15 · Min 07–15 | 031-3597 2000 |
 
-Total 27 bay. Data dihimpun dari situs resmi dealer dan pemberitaan dealer ke-6 (Kontan, Oktober 2025); verifikasi ulang sebelum produksi. Harga paket (Servis Berkala Rp 2.635.000, Stage 1 Rp 4.100.000, Servis Rem Rp 1.335.000, Ganti Ban Rp 3.400.000, Diagnosa Rp 350.000) adalah simulasi.
+Total kapasitas 27 slot bersamaan. Data dihimpun dari situs resmi dealer dan pemberitaan dealer ke-6 (Kontan, Oktober 2025); verifikasi ulang sebelum produksi. Harga paket (Servis Berkala Rp 2.635.000, Stage 1 Rp 4.100.000, Servis Rem Rp 1.335.000, Ganti Ban Rp 3.400.000, Diagnosa Rp 350.000) adalah simulasi.
 
 ---
 
@@ -124,7 +128,8 @@ Database lokal memakai **SQLite via Prisma**; skema siap dipindah ke **Supabase 
 | `POST /api/auth/rider/login` · `POST /api/auth/rider/register` | Login email/password · daftar akun rider baru (langsung set cookie sesi) |
 | `GET /api/auth/rider/me` · `POST /api/auth/logout` | Profil sesi rider · hapus cookie |
 | `PATCH /api/rider/location` | Simpan kota tempat tinggal `{ areaId }` |
-| `GET /api/dealers?island=&city=&q=&date=` · `GET /api/dealers/:id/availability?date=` | Dealer resmi, sisa bay & slot jam |
+| `GET /api/dealers?island=&city=&q=&date=&serviceId=` · `GET /api/dealers/:id/availability?date=&serviceId=` | Dealer resmi, sisa slot & pilihan jam sesuai durasi layanan |
+| `GET /api/admin/availability?dealerId=&from=&days=7&serviceId=` | Ketersediaan slot beberapa hari ke depan untuk admin dealer |
 | `GET /api/services` | Paket servis harga tetap |
 | `POST /api/motorcycles/lookup` | Lookup VIN/plat tanpa riwayat (butuh sesi rider) |
 | `GET/POST /api/motorcycles` · `PATCH/DELETE /api/motorcycles/:id` | Kelola motor milik rider yang sedang masuk |
@@ -141,8 +146,8 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 ## 7. Aturan bisnis
 
 - **BR-01, BR-02 (tanpa riwayat), BR-03, BR-04** tetap berlaku.
-- **BR-05** sisa bay: status aktif pemakai bay hanya `CONFIRMED` dan `IN_PROGRESS`.
-- **BR-06** double-booking: dicek saat booking dibuat dan dicek ulang saat admin mengonfirmasi booking Pending.
+- **BR-05** kapasitas slot: booking aktif pemakai slot = `PENDING`, `CONFIRMED`, `IN_PROGRESS`; dihitung berdasarkan rentang waktu servis (overlap), kapasitas dealer = `slotCapacity`.
+- **BR-06** double-booking: dicek saat booking dibuat (slot penuh → `409`) dan motor yang sama tidak boleh punya dua booking aktif di tanggal yang sama.
 - **BR-07, BR-08** (stok bebas, reservasi, transfer/inden) tidak berlaku — ketersediaan suku cadang menjadi keputusan manual Admin (Pending/Cancel).
 - **BR-09** disederhanakan: satu-satunya urutan status pengerjaan adalah `CONFIRMED → IN_PROGRESS → COMPLETED`; `IN_PROGRESS` hanya dari `CONFIRMED`, `COMPLETED` hanya dari `IN_PROGRESS`.
 - Scoping admin per dealer & alasan pending/pembatalan wajib untuk cancel tetap diterapkan.
@@ -167,7 +172,7 @@ prisma/            schema.prisma (Dealer, Rider, ServiceType, Motorcycle, Bookin
 scripts/           smoke-test.mjs (12 skenario) · ui-check.mjs (11 alur + screenshot)
 src/app/           masuk, rider, garasi, booking, dealer, admin, admin/antrean, admin/order/[id], api/*
 src/components/    app-shell, admin-queue, booking-card, providers, role-gate, status-badge, theme-toggle
-src/lib/           auth, password, availability (bay), bookings, constants, home-areas, geo, http, prisma, types
+src/lib/           auth, password, availability (slot & durasi servis), bookings, constants, home-areas, geo, http, prisma, types
 ```
 
 Riwayat Git:

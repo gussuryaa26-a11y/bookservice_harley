@@ -23,7 +23,7 @@ model Dealer {
   latitude     Float
   longitude    Float
   isOfficial   Boolean   @default(true)
-  totalBays    Int
+  slotCapacity Int
   hoursJson    String
   workshopNote String?
   createdAt    DateTime  @default(now())
@@ -80,7 +80,8 @@ model Booking {
   dealerId         String
   serviceId        String
   date             String // YYYY-MM-DD (waktu lokal dealer)
-  timeSlot         String // HH:mm
+  timeSlot         String // HH:mm (jam mulai servis)
+  durationMinutes  Int         @default(60) // snapshot durasi servis saat booking dibuat
   status           String      @default("PENDING") // PENDING | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
   statusReason     String? // alasan pending / pembatalan dari admin
   notes            String? // catatan rider

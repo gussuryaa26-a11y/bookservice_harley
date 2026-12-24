@@ -89,7 +89,7 @@ interface DealersResponse {
   date: string;
   dealers: DealerListItem[];
   filters: { islands: string[]; cities: string[] };
-  summary: { totalDealers: number; totalBays: number; remainingBays: number };
+  summary: { totalDealers: number; totalSlots: number; remainingSlots: number };
 }
 
 function telHref(phone: string): string {
@@ -217,7 +217,7 @@ export function DealerClient() {
               </h1>
               <p className="lead mt-[var(--space-s)] max-w-[60ch]">
                 Hanya dealer berstatus resmi terverifikasi yang tampil di peta dan daftar ini. Pilih pin atau kartu dealer untuk
-                melihat sisa bay dan jam bengkel, lalu lanjutkan ke booking.
+                melihat sisa slot dan jam bengkel, lalu lanjutkan ke booking.
               </p>
             </div>
             <dl className="flex shrink-0 gap-[var(--space-m)]">
@@ -226,8 +226,8 @@ export function DealerClient() {
                 <dd className="font-display text-[length:var(--step-5)] font-extrabold leading-none">{data?.summary.totalDealers ?? "—"}</dd>
               </div>
               <div className="border-l border-line pl-[var(--space-m)]">
-                <dt className="mono-label uppercase">Total bay</dt>
-                <dd className="font-display text-[length:var(--step-5)] font-extrabold leading-none">{data?.summary.totalBays ?? "—"}</dd>
+                <dt className="mono-label uppercase">Total kapasitas slot</dt>
+                <dd className="font-display text-[length:var(--step-5)] font-extrabold leading-none">{data?.summary.totalSlots ?? "—"}</dd>
               </div>
             </dl>
           </div>
@@ -453,8 +453,8 @@ export function DealerClient() {
 
               <p className="mt-[var(--space-xs)] flex items-start gap-1.5 text-[length:var(--step--1)] leading-snug text-ink-3">
                 <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                Sisa bay = total bay − booking/work order aktif pada tanggal terpilih. Status Siap Diambil dan Selesai tidak
-                dihitung memakai bay.
+                Sisa slot dihitung dari seberapa banyak slot yang terpakai bersamaan pada tanggal terpilih. Booking berstatus
+                Pending, Terkonfirmasi, dan Sedang dikerjakan memakai slot; Selesai dan Dibatalkan tidak.
               </p>
             </section>
 
@@ -488,7 +488,7 @@ export function DealerClient() {
                 <ul className="flex flex-col gap-[var(--space-m)]">
                   {dealers.map((dealer, index) => {
                     const selected = dealer.id === selectedId;
-                    const pct = dealer.totalBays > 0 ? Math.round((dealer.availability.remainingBays / dealer.totalBays) * 100) : 0;
+                    const pct = dealer.slotCapacity > 0 ? Math.round((dealer.availability.remainingSlots / dealer.slotCapacity) * 100) : 0;
                     const closed = dealer.availability.isClosed;
                     return (
                       <li key={dealer.id}>
@@ -556,25 +556,25 @@ export function DealerClient() {
                             <div className="flex items-end justify-between gap-[var(--space-s)]">
                               <div>
                                 <p className="text-[length:var(--step--2)] font-bold uppercase tracking-[0.1em] text-ink-3">
-                                  Sisa bay · {formatDateLong(dateParam)}
+                                  Sisa slot · {formatDateLong(dateParam)}
                                 </p>
                                 <p className="mt-[var(--space-3xs)] font-display text-[length:var(--step-2)] font-extrabold leading-none">
                                   {closed ? (
                                     <span className="text-ink-3">Tutup</span>
                                   ) : (
                                     <>
-                                      <span className={dealer.availability.remainingBays === 0 ? "text-[color:var(--danger-text)]" : "text-accent-text"}>
-                                        {dealer.availability.remainingBays}
+                                      <span className={dealer.availability.remainingSlots === 0 ? "text-[color:var(--danger-text)]" : "text-accent-text"}>
+                                        {dealer.availability.remainingSlots}
                                       </span>
-                                      <span className="text-ink-3"> / {dealer.totalBays} bay kosong</span>
+                                      <span className="text-ink-3"> / {dealer.slotCapacity} slot tersedia</span>
                                     </>
                                   )}
                                 </p>
                               </div>
                               <p className="text-right text-[length:var(--step--2)] text-ink-3">
-                                {dealer.availability.usedBays} aktif
+                                Puncak {dealer.availability.usedSlots} slot terpakai
                                 <br />
-                                {Math.max(0, dealer.totalBays - dealer.availability.usedBays)} tersisa
+                                {dealer.availability.activeBookings} booking aktif
                               </p>
                             </div>
                             <div className="progress-track mt-[var(--space-xs)]" aria-hidden="true">
@@ -615,8 +615,8 @@ export function DealerClient() {
                 <div className="mt-[var(--space-m)] flex items-start gap-[var(--space-2xs)] border border-line bg-surface p-[var(--space-s)] text-[length:var(--step--1)] leading-relaxed text-ink-2">
                   <CalendarDays size={17} className="mt-0.5 shrink-0 text-accent-text" aria-hidden="true" />
                   <p>
-                    Tanggal yang dipilih: <strong className="text-ink">{formatDateLong(dateParam)}</strong>. Sisa bay dihitung
-                    real-time dari work order aktif; saat booking, slot jam yang penuh tidak bisa dipilih.
+                    Tanggal yang dipilih: <strong className="text-ink">{formatDateLong(dateParam)}</strong>. Sisa slot dihitung
+                    real-time dari booking aktif; saat booking, slot jam yang penuh tidak bisa dipilih.
                   </p>
                 </div>
               )}

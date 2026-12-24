@@ -43,15 +43,16 @@ export interface DealerListItem {
   latitude: number;
   longitude: number;
   isOfficial: boolean;
-  totalBays: number;
+  slotCapacity: number;
   hours: Record<string, [string, string] | null>;
   hoursSummary: string;
   workshopNote: string | null;
   openNow: boolean;
   availability: {
     date: string;
-    usedBays: number;
-    remainingBays: number;
+    usedSlots: number;
+    remainingSlots: number;
+    activeBookings: number;
     isClosed: boolean;
     hours: [string, string] | null;
   };
@@ -75,6 +76,7 @@ export interface BookingApiItem {
   riderPhone: string | null;
   date: string;
   timeSlot: string;
+  durationMinutes: number;
   status: string;
   statusReason: string | null;
   notes: string | null;
@@ -118,9 +120,10 @@ export interface AdminKpis {
   totalBookings: number;
   monthBookings: number;
   todayBookings: number;
-  usedBaysToday: number;
-  totalBays: number;
-  remainingBaysToday: number;
+  usedSlotsNow: number;
+  slotCapacity: number;
+  remainingSlotsNow: number;
+  peakUsedSlotsToday: number;
   pendingConfirmation: number;
   pendingToday: number;
   confirmedToday: number;
@@ -137,7 +140,7 @@ export interface AdminDashboardData {
     city: string;
     address: string;
     phone: string;
-    totalBays: number;
+    slotCapacity: number;
     hoursSummary: string;
     hours: Record<string, [string, string] | null>;
   };
@@ -145,4 +148,47 @@ export interface AdminDashboardData {
   month: string;
   kpis: AdminKpis;
   bookings: BookingApiItem[];
+}
+
+export interface AvailabilitySlotItem {
+  time: string;
+  endTime: string;
+  booked: number;
+  remaining: number;
+  available: boolean;
+}
+
+export interface HourlyOccupancyItem {
+  hour: string;
+  endHour: string;
+  used: number;
+  remaining: number;
+  full: boolean;
+}
+
+export interface AdminAvailabilityDate {
+  date: string;
+  serviceId: string | null;
+  serviceName: string | null;
+  durationMinutes: number;
+  slotCapacity: number;
+  isClosed: boolean;
+  hours: [string, string] | null;
+  activeBookings: number;
+  pendingBookings: number;
+  confirmedBookings: number;
+  inProgressBookings: number;
+  peakUsedSlots: number;
+  remainingSlots: number;
+  slots: AvailabilitySlotItem[];
+  hourly: HourlyOccupancyItem[];
+}
+
+export interface AdminAvailabilityResponse {
+  dealerId: string;
+  dealerName: string;
+  slotCapacity: number;
+  from: string;
+  days: number;
+  dates: AdminAvailabilityDate[];
 }
