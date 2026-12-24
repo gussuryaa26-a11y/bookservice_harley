@@ -11,6 +11,7 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:master": "tsx prisma/seed-master.ts",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
     "setup": "prisma db push && tsx prisma/seed.ts",
     "typecheck": "tsc --noEmit",

@@ -120,6 +120,7 @@ npm run dev
 | `npm run build` / `npm run start` | Build & menjalankan produksi |
 | `npm run db:seed` | Reset isi data demo (destruktif — hanya untuk staging/lokal) |
 | `npm run db:seed:master` | Isi/selaraskan data master dealer & layanan tanpa menghapus data lain (aman untuk produksi) |
+| `npm run db:seed:demo` | Tambahkan/perbarui 2 akun rider demo saja (Raka & Dimas), non-destruktif |
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm run test:smoke` | Uji API end-to-end (server harus aktif) |
 | `npm run test:ui` | Uji alur UI + screenshot dengan Playwright Core |
