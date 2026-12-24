@@ -96,9 +96,6 @@ export function QrCheckinCard({ booking, compact = false }: QrCheckinCardProps) 
               Tunjukkan QR ini ke <strong className="font-semibold text-ink">Admin Dealer</strong> saat Anda tiba. Admin akan memindainya
               untuk memverifikasi kedatangan dan langsung memulai pengerjaan servis.
             </p>
-            <p className="mt-2 text-[length:var(--step--2)] leading-snug text-ink-3">
-              Jam mengikuti zona waktu dealer. QR ini hanya untuk verifikasi kedatangan, bukan pembayaran.
-            </p>
             {dataUrl && (
               <a href={dataUrl} download={downloadName} className="btn btn-secondary btn-sm mt-[var(--space-s)]">
                 <Download size={14} aria-hidden="true" /> Unduh QR

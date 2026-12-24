@@ -507,17 +507,6 @@ function BookingWizard() {
     }
   };
 
-  const resetWizard = () => {
-    setResult(null);
-    setSubmitError("");
-    setStep(1);
-    setServiceId("");
-    setTimeSlot("");
-    setNotes("");
-    setDate(today);
-    scrollTop();
-  };
-
   if (initialLoading) {
     return (
       <div className="container-hd py-[var(--space-l)]" role="status" aria-label="Memuat formulir booking">
@@ -567,48 +556,8 @@ function BookingWizard() {
                 Booking <span className="text-accent-text">terkonfirmasi.</span>
               </h1>
               <p className="lead mt-[var(--space-m)] max-w-[60ch]">
-                Booking Anda langsung berstatus <strong>Terkonfirmasi</strong> dan <strong>slot sudah dikunci</strong>. Tunjukkan QR
-                check-in di bawah ini kepada Admin Dealer saat Anda tiba di dealer untuk memulai pengerjaan servis.
+                Booking Anda langsung berstatus <strong>Terkonfirmasi</strong> dan <strong>slot sudah dikunci</strong>.
               </p>
-
-              <div className="mt-[var(--space-l)] grid gap-px border border-line bg-line sm:grid-cols-3">
-                <div className="bg-surface p-[var(--space-m)]">
-                  <p className="mono-label uppercase">Kode booking</p>
-                  <p className="mt-[var(--space-2xs)] font-mono text-[length:var(--step-1)] font-semibold tracking-[0.04em] text-ink">{result.code}</p>
-                </div>
-                <div className="bg-surface p-[var(--space-m)]">
-                  <p className="mono-label uppercase">Jadwal</p>
-                  <p className="mt-[var(--space-2xs)] font-semibold leading-snug text-ink">
-                    {formatDateLong(result.date)}
-                    <br />
-                    {result.timeSlot}–{getServiceEndTime(result.timeSlot, result.durationMinutes)} {getTimeZoneLabel(result.dealer.timezone)}
-                  </p>
-                </div>
-                <div className="bg-surface p-[var(--space-m)]">
-                  <p className="mono-label uppercase">Dealer</p>
-                  <p className="mt-[var(--space-2xs)] font-semibold leading-snug text-ink">{result.dealer.name}</p>
-                  <p className="mt-1 text-[length:var(--step--1)] text-ink-3">{result.dealer.city}</p>
-                </div>
-              </div>
-
-              <dl className="mt-[var(--space-m)] grid gap-[var(--space-2xs)] border-t border-line pt-[var(--space-m)] text-[length:var(--step--1)] sm:grid-cols-2">
-                <div className="flex justify-between gap-[var(--space-s)] sm:justify-start">
-                  <dt className="text-ink-3">Motor</dt>
-                  <dd className="font-semibold text-ink sm:ml-[var(--space-s)]">{result.motorcycle.model} {result.motorcycle.year}</dd>
-                </div>
-                <div className="flex justify-between gap-[var(--space-s)] sm:justify-start">
-                  <dt className="text-ink-3">Layanan</dt>
-                  <dd className="font-semibold text-ink sm:ml-[var(--space-s)]">{result.service.name}</dd>
-                </div>
-                <div className="flex justify-between gap-[var(--space-s)] sm:justify-start">
-                  <dt className="text-ink-3">Estimasi paket</dt>
-                  <dd className="font-semibold text-ink sm:ml-[var(--space-s)]">{formatRupiah(result.estimatedTotal)}</dd>
-                </div>
-                <div className="flex justify-between gap-[var(--space-s)] sm:justify-start">
-                  <dt className="text-ink-3">Pembayaran</dt>
-                  <dd className="font-semibold text-ink sm:ml-[var(--space-s)]">Di dealer setelah servis</dd>
-                </div>
-              </dl>
 
               <div className="mt-[var(--space-l)]">
                 <QrCheckinCard booking={result} compact />
@@ -617,12 +566,6 @@ function BookingWizard() {
               <div className="mt-[var(--space-l)] flex flex-col gap-[var(--space-xs)] sm:flex-row sm:flex-wrap">
                 <Link href={`/rider/booking/${result.id}`} className="btn btn-primary btn-lg">
                   Pantau status booking <ArrowRight size={18} aria-hidden="true" />
-                </Link>
-                <button type="button" onClick={resetWizard} className="btn btn-secondary btn-lg">
-                  Booking servis lain
-                </button>
-                <Link href="/rider/booking" className="btn btn-ghost btn-lg">
-                  Semua booking
                 </Link>
               </div>
             </div>
@@ -1107,7 +1050,7 @@ function BookingWizard() {
                         <p id="booking-date-hint" className="field-hint mt-[var(--space-2xs)]">Pilih antara hari ini dan {formatDateLong(maxDate)}.</p>
                       </div>
 
-                      <div className="border border-line bg-base p-[var(--space-s)]" aria-live="polite">
+                      <div className="border border-line bg-base p-[var(--space-s)]" style={{ borderRadius: "var(--radius-control)" }} aria-live="polite">
                         {availabilityError ? (
                           <div>
                             <p className="field-error" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {availabilityError}</p>
