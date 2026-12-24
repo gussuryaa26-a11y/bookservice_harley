@@ -97,6 +97,8 @@ async function main() {
   const setCookieHeader = loginRes.setCookie.find((c) => c.startsWith("hd_rider_session=")) || "";
   riderCookie = setCookieHeader.split(";")[0];
   const secondLogin = await api("/api/auth/rider/login", { method: "POST", body: { email: "dimas@hdservice.id", password: "Dimas1234" } });
+  const otherCookieHeader = secondLogin.setCookie.find((c) => c.startsWith("hd_rider_session=")) || "";
+  const otherRiderCookie = otherCookieHeader.split(";")[0];
 
   const stamp = String(Date.now()).slice(-6);
   const motos = [];
@@ -211,6 +213,7 @@ async function main() {
   const plazaDate = addDays(today, 8);
   const bookings = [];
   let availabilityRes = null;
+  let riderCancelTargetId = null;
 
   await test("Gelombang 09/11/13/15/17 mengikuti jam buka; 4 slot per gelombang dan penuh ditolak 409", async () => {
     const siliwangi = await api(`/api/dealers/siliwangi-bandung/availability?date=${addDays(today, 8)}&serviceId=diagnostic`);
@@ -286,6 +289,7 @@ async function main() {
     assert(refill.status === 201 && refill.json.booking.status === "CONFIRMED", "slot yang dilepas harus bisa dipesan lagi");
     const freedRebook = await createBooking(motos[1].motorcycleId, "plaza-surabaya", "diagnostic", addDays(today, 9), "11:00");
     assert(freedRebook.status === 201, `motor yang bookingnya dibatalkan harus bisa booking lagi, dapat ${freedRebook.status}`);
+    riderCancelTargetId = freedRebook.json.booking.id;
     assert((await patchAsAdmin(bookings[1].id, "plaza-surabaya", { status: "IN_PROGRESS" })).status === 409, "CANCELLED tidak boleh mulai dikerjakan");
 
     const plazaHdr = adminHeaders("plaza-surabaya");
@@ -335,6 +339,29 @@ async function main() {
 
     avail = await api(`/api/dealers/plaza-surabaya/availability?date=${plazaDate}&serviceId=diagnostic`);
     assert(avail.json.slots.find((s) => s.time === "09:00").booked === 4 && avail.json.slots.find((s) => s.time === "09:00").remaining === 0, "slot tetap terpakai setelah check-in");
+  });
+
+  await test("Rider dapat membatalkan booking CONFIRMED miliknya; ditolak bila IN_PROGRESS atau milik rider lain", async () => {
+    assert(riderCancelTargetId, "target booking rider tidak tersedia");
+    assert((await api(`/api/bookings/${riderCancelTargetId}`, { method: "PATCH", noAuth: true, body: { status: "CANCELLED" } })).status === 401, "tanpa sesi harus 401");
+
+    const savedCookie = riderCookie;
+    riderCookie = otherRiderCookie;
+    const otherRider = await api(`/api/bookings/${bookings[3].id}`, { method: "PATCH", body: { status: "CANCELLED", reason: "Coba batalkan milik orang lain." } });
+    riderCookie = savedCookie;
+    assert([401, 403].includes(otherRider.status), `rider lain tidak boleh membatalkan booking, dapat ${otherRider.status}`);
+
+    const notCancel = await api(`/api/bookings/${bookings[3].id}`, { method: "PATCH", body: { status: "IN_PROGRESS" } });
+    assert(notCancel.status === 403, `rider tidak boleh mengubah status selain CANCELLED, dapat ${notCancel.status}`);
+
+    const cancelOwn = await api(`/api/bookings/${riderCancelTargetId}`, { method: "PATCH", body: { status: "CANCELLED", reason: "Salah pilih jadwal servis." } });
+    assert(cancelOwn.status === 200 && cancelOwn.json.booking.status === "CANCELLED" && cancelOwn.json.booking.cancelledAt, `rider gagal membatalkan booking: ${cancelOwn.status} ${JSON.stringify(cancelOwn.json)}`);
+    assert(cancelOwn.json.booking.statusReason === "Salah pilih jadwal servis.", "alasan pembatalan rider tidak tersimpan");
+    const cancelAgain = await api(`/api/bookings/${riderCancelTargetId}`, { method: "PATCH", body: { status: "CANCELLED", reason: "Lagi." } });
+    assert(cancelAgain.status === 409, "booking CANCELLED tidak bisa dibatalkan ulang");
+
+    const cancelStarted = await api(`/api/bookings/${bookings[0].id}`, { method: "PATCH", body: { status: "CANCELLED", reason: "Salah." } });
+    assert(cancelStarted.status === 409, "rider tidak boleh membatalkan booking yang sudah IN_PROGRESS");
   });
 
   await test("Admin: ketersediaan slot 7 hari ke depan menghitung kuota per gelombang", async () => {

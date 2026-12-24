@@ -43,8 +43,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const existing = await prisma.booking.findUnique({ where: { id } });
   if (!existing) return jsonError("Booking tidak ditemukan.", 404);
 
-  const denied = requireAdmin(request, existing.dealerId);
-  if (denied) return denied;
+  // Bila request membawa header admin, otorisasi sebagai Admin Dealer (meski browser juga punya cookie rider).
+  const hasAdminHeaders = Boolean(request.headers.get("x-admin-pin") || request.headers.get("x-dealer-id"));
+  let isOwnerRider = false;
+  if (hasAdminHeaders) {
+    const denied = requireAdmin(request, existing.dealerId);
+    if (denied) return denied;
+  } else {
+    const sessionRider = await getRiderSession();
+    if (!sessionRider) return jsonError("Silakan masuk terlebih dahulu sebagai Rider atau Admin Dealer.", 401);
+    if (sessionRider.name !== existing.riderName) return jsonError("Booking ini milik rider lain.", 403);
+    isOwnerRider = true;
+  }
 
   const targetStatus = body.status ? String(body.status).trim().toUpperCase() : "";
   const reason = String(body.reason ?? "").trim().slice(0, 500);
@@ -55,6 +65,30 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   try {
+    // ---------- Pembatalan oleh RIDER pemilik booking ----------
+    if (isOwnerRider) {
+      if (targetStatus !== "CANCELLED") {
+        return jsonError("Rider hanya dapat membatalkan booking miliknya.", 403);
+      }
+      if (existing.status !== "CONFIRMED") {
+        return jsonError("Booking hanya dapat dibatalkan sebelum pengerjaan dimulai.", 409);
+      }
+      const finalReason = reason || "Dibatalkan oleh rider.";
+      const booking = await prisma.$transaction(async (tx) => {
+        const current = await tx.booking.findUnique({ where: { id } });
+        if (!current) throw new ApiError("Booking tidak ditemukan.", 404);
+        if (current.status !== "CONFIRMED") {
+          throw new ApiError("Status booking sudah berubah. Muat ulang halaman lalu coba lagi.", 409);
+        }
+        await tx.booking.update({
+          where: { id },
+          data: { status: "CANCELLED", statusReason: finalReason, cancelledAt: new Date() },
+        });
+        return getBookingDetail(tx, id);
+      });
+      return NextResponse.json({ booking, transitioned: true });
+    }
+
     // ---------- Pembatalan (hanya sebelum dikerjakan) ----------
     if (targetStatus === "CANCELLED") {
       if (existing.status !== "CONFIRMED") {

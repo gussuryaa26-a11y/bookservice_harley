@@ -18,6 +18,7 @@ const browser = await chromium.launch({ executablePath, headless: true });
 
 // Fixture uji UI: seed bersih tidak berisi booking; buat 1 booking (otomatis CONFIRMED) untuk menguji antrean, QR, & detail admin.
 let fixtureBookingCode = "";
+let fixtureCancelBookingId = "";
 async function createConfirmedBookingFixture() {
   try {
     const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -36,7 +37,8 @@ async function createConfirmedBookingFixture() {
     const motosRes = await fetch(`${BASE}/api/motorcycles`, { headers: { Cookie: cookie } });
     if (!motosRes.ok) return;
     const motos = await motosRes.json();
-    const moto = motos.motorcycles?.find((item) => item.activeBookings === 0);
+    const freeMotos = (motos.motorcycles ?? []).filter((item) => item.activeBookings === 0);
+    const moto = freeMotos[0];
     if (!moto) return;
     const bookingRes = await fetch(`${BASE}/api/bookings`, {
       method: "POST",
@@ -53,6 +55,34 @@ async function createConfirmedBookingFixture() {
     if (bookingRes.ok) {
       const data = await bookingRes.json();
       fixtureBookingCode = data?.booking?.code ?? "";
+    }
+    const dimasLogin = await fetch(`${BASE}/api/auth/rider/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "dimas@hdservice.id", password: "Dimas1234" }),
+    });
+    const dimasCookie = ((typeof dimasLogin.headers.getSetCookie === "function" ? dimasLogin.headers.getSetCookie() : []).find((c) => c.startsWith("hd_rider_session=")) || "").split(";")[0];
+    if (dimasLogin.ok && dimasCookie) {
+      const dimasMotos = await (await fetch(`${BASE}/api/motorcycles`, { headers: { Cookie: dimasCookie } })).json();
+      const dimasMoto = (dimasMotos.motorcycles ?? []).find((item) => item.activeBookings === 0);
+      if (dimasMoto) {
+        const secondRes = await fetch(`${BASE}/api/bookings`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: dimasCookie },
+          body: JSON.stringify({
+            motorcycleId: dimasMoto.id,
+            dealerId: "indomobil-jakarta",
+            serviceId: "diagnostic",
+            date,
+            timeSlot: "15:00",
+            notes: "Fixture uji batal booking rider.",
+          }),
+        });
+        if (secondRes.ok) {
+          const secondData = await secondRes.json();
+          fixtureCancelBookingId = secondData?.booking?.id ?? "";
+        }
+      }
     }
   } catch {
     // Bila fixture gagal dibuat, UI check tetap berjalan terhadap data yang ada.
@@ -433,6 +463,21 @@ await run("Logout Raka → login akun demo kedua (Dimas) → /rider", async () =
   await page.getByRole("heading", { name: /selamat datang, dimas/i }).waitFor();
   await page.waitForTimeout(800);
   await shot(page, "sys-rider-dimas.png");
+});
+
+await run("Rider membatalkan booking CONFIRMED miliknya beserta alasan", async () => {
+  if (!fixtureCancelBookingId) throw new Error("Fixture booking untuk pembatalan rider tidak tersedia");
+  await page.goto(`${BASE}/rider/booking/${fixtureCancelBookingId}`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: /diagnosa & custom check/i }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /batalkan booking/i }).click();
+  await page.locator("#rider-cancel-reason").waitFor();
+  await page.fill("#rider-cancel-reason", "Salah pilih jadwal servis.");
+  await page.getByRole("button", { name: /ya, batalkan booking/i }).click();
+  await page.getByRole("heading", { name: /booking dibatalkan/i }).first().waitFor({ timeout: 10000 });
+  const body = await page.locator("body").innerText();
+  if (!/Salah pilih jadwal servis\./.test(body)) throw new Error("Alasan pembatalan rider tidak tampil di detail booking");
+  await page.waitForTimeout(400);
+  await shot(page, "sys-rider-booking-cancelled.png");
 });
 
 await run("Logout Dimas → login admin (Indomobil, PIN 1234) → /admin", async () => {

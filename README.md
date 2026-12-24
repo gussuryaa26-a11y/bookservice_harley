@@ -35,7 +35,7 @@ IN_PROGRESS → COMPLETED (Selesai)
 - **Zona waktu Indonesia per dealer:** setiap dealer punya `timezone` — `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), atau `Asia/Jayapura` (WIT). Dealer Jawa memakai WIB, Sarana Bali memakai WITA. Cutoff realtime, "hari ini", jam buka, gelombang yang tampil, KPI admin, dan label zona (`WIB`/`WITA`/`WIT`) dihitung/ditampilkan sesuai zona waktu dealer masing-masing. Header workspace menampilkan jam zona dealer untuk admin dan zona provinsi area rumah untuk rider.
 - **Cutoff realtime tanpa toleransi:** untuk tanggal hari ini menurut zona waktu dealer, gelombang hanya tampil & bisa dibooking bila `jam mulai > jam sekarang` waktu setempat. Jika semua gelombang hari ini sudah lewat, rider memilih tanggal berikutnya. Admin tetap melihat seluruh gelombang hari ini untuk laporan.
 - **Satu motor hanya boleh punya satu booking servis aktif** (`CONFIRMED` atau `IN_PROGRESS`) pada satu waktu — lintas tanggal dan lintas gelombang. Booking baru untuk motor yang sama ditolak `409` sampai booking aktifnya `COMPLETED` (servis selesai) atau `CANCELLED` (dibatalkan).
-- `CANCELLED` hanya dari `CONFIRMED` (sebelum dikerjakan) dan wajib alasan; melepas slot.
+- `CANCELLED` hanya dari `CONFIRMED` (sebelum dikerjakan): admin wajib alasan; **rider pemilik booking** dapat membatalkan sendiri dari detail booking (alasan opsional, default “Dibatalkan oleh rider.”). Pembatalan melepas slot & mengunci QR. Setelah `IN_PROGRESS`, rider maupun admin tidak dapat membatalkan.
 - Setelah `IN_PROGRESS`, satu-satunya aksi adalah **Selesaikan servis**.
 - Booking rider: tab **Aktif** berisi `IN_PROGRESS` serta `CONFIRMED` dengan tanggal ≥ hari ini; tab **Riwayat** berisi `COMPLETED`, `CANCELLED`, dan `CONFIRMED` yang tanggalnya sudah lewat.
 - Harga paket ditampilkan sebagai **estimasi informasi**, bukan tagihan final.
@@ -59,7 +59,7 @@ IN_PROGRESS → COMPLETED (Selesai)
   1. Pilih motor & dealer di **peta interaktif** (atau daftar di bawah peta). Peta otomatis zoom ke kota tempat tinggal rider; rekomendasi **per pulau** (hanya dealer satu pulau, maks. 3 terdekat ditandai ★); dealer luar pulau tampil di bawah pemisah “Di luar Pulau … · bukan rekomendasi”.
   2. Pilih paket servis (harga paket tetap), tanggal, dan gelombang jam mulai (09:00/11:00/13:00/15:00/17:00 sesuai jam buka dealer; maks. 4 slot per gelombang).
   3. Periksa ringkasan lalu kirim booking → status langsung `CONFIRMED` + QRIS Check-in tampil di layar sukses.
-- **Booking Saya** (`/rider/booking`) — tab **Aktif** dan **Riwayat**; detail booking `CONFIRMED` menampilkan kartu **QRIS Check-in** (QR, kode booking, unduh QR). Setelah admin scan QR, status berubah menjadi Sedang dikerjakan dan QR hilang. Alasan pembatalan ditampilkan bila dibatalkan.
+- **Booking Saya** (`/rider/booking`) — tab **Aktif** dan **Riwayat**; detail booking `CONFIRMED` menampilkan kartu **QRIS Check-in** (QR, kode booking, unduh QR). Setelah admin scan QR, status berubah menjadi Sedang dikerjakan dan QR hilang. Alasan pembatalan ditampilkan bila dibatalkan. Selama status masih `CONFIRMED`, rider dapat menekan **Batalkan booking** (dialog konfirmasi + alasan opsional) untuk mengantisipasi salah jadwal/dealer/motor/layanan.
 
 ### Draf isian (refresh-safe)
 - Isian formulir yang sedang dikerjakan **tidak hilang saat halaman di-refresh**: wizard `/booking` (langkah, motor, dealer, layanan, tanggal, gelombang, catatan), form `/garasi` (tambah/edit motor), alasan di `/admin/order/:id`, serta field non-sensitif di `/masuk`.
@@ -149,7 +149,7 @@ Database lokal memakai **SQLite via Prisma**; skema siap dipindah ke **Supabase 
 | `GET /api/bookings` | Booking rider (cookie) atau `?dealerId=` untuk admin |
 | `POST /api/bookings` | Buat booking baru → langsung `CONFIRMED` + `checkinToken` QR |
 | `GET /api/bookings/:id` | Detail booking (pemilik atau admin dealer terkait) |
-| `PATCH /api/bookings/:id` | Admin: `{ status, reason? }` — In Progress / Completed / Cancelled (sebelum dikerjakan; alasan wajib) |
+| `PATCH /api/bookings/:id` | Admin: `{ status, reason? }` — In Progress / Completed / Cancelled (alasan wajib). Rider pemilik: `{ status: "CANCELLED", reason? }` hanya saat `CONFIRMED` |
 | `POST /api/admin/check-in` | Admin verifikasi QR (`qr`) atau kode booking (`code`) → mengisi `checkedInAt`, status tetap `CONFIRMED` |
 | `POST /api/admin/verify` · `GET /api/admin/dashboard?dealerId=` | Verifikasi PIN + KPI & antrean dealer |
 

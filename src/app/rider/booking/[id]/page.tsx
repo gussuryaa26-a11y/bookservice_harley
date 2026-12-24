@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -41,6 +41,10 @@ function DetailContent() {
   const [notFound, setNotFound] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const cancelDialogRef = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(
     async (silent = false) => {
@@ -82,6 +86,32 @@ function DetailContent() {
     }, 20000);
     return () => window.clearInterval(timer);
   }, [booking, load]);
+
+  const submitCancel = async () => {
+    if (!booking || cancelBusy) return;
+    setCancelBusy(true);
+    setCancelError("");
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "CANCELLED", reason: cancelReason.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCancelError(data.error || "Booking belum berhasil dibatalkan. Coba lagi.");
+        return;
+      }
+      cancelDialogRef.current?.close();
+      setCancelReason("");
+      toast("Booking berhasil dibatalkan. Slot dikembalikan ke dealer.", "success");
+      await load(true);
+    } catch {
+      setCancelError("Server tidak dapat dihubungi. Booking belum dibatalkan — silakan coba lagi.");
+    } finally {
+      setCancelBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -217,6 +247,27 @@ function DetailContent() {
               </section>
             )}
 
+            {isConfirmed && (
+              <div className="flex flex-col gap-[var(--space-xs)] border border-line bg-surface p-[var(--space-m)] sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-semibold text-ink">Salah memilih jadwal, dealer, motor, atau layanan?</p>
+                  <p className="mt-0.5 text-[length:var(--step--1)] text-ink-2">
+                    Booking masih dapat dibatalkan sebelum Admin Dealer memulai pengerjaan. Slot akan dilepas untuk rider lain.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelError("");
+                    cancelDialogRef.current?.showModal();
+                  }}
+                  className="btn btn-danger btn-sm shrink-0"
+                >
+                  <XCircle size={15} aria-hidden="true" /> Batalkan booking
+                </button>
+              </div>
+            )}
+
             {!isCancelled && (
               <section className="card p-[var(--space-m)] sm:p-[var(--space-l)]" aria-labelledby="tahap-heading">
                 <p className="eyebrow">Status pengerjaan</p>
@@ -326,6 +377,69 @@ function DetailContent() {
           </aside>
         </div>
       </div>
+
+      <dialog
+        ref={cancelDialogRef}
+        aria-labelledby="rider-cancel-title"
+        className="m-auto w-[min(92vw,480px)] border border-line bg-surface p-0 text-ink backdrop:bg-black/70"
+        style={{ borderRadius: "var(--radius)" }}
+        onClose={() => setCancelError("")}
+      >
+        <div className="h-[3px] bg-[color:var(--danger)]" aria-hidden="true" />
+        <div className="p-[var(--space-l)]">
+          <h2 id="rider-cancel-title" className="font-display text-[length:var(--step-3)] font-extrabold uppercase leading-none">
+            Batalkan booking {booking.code}?
+          </h2>
+          <p className="mt-[var(--space-s)] text-ink-2">
+            Booking <strong className="text-ink">{booking.service.name}</strong> di{" "}
+            <strong className="text-ink">{booking.dealer.shortName}</strong> pada {formatDateLong(booking.date)} pukul{" "}
+            {booking.timeSlot} akan dibatalkan. Tindakan ini tidak dapat diurungkan.
+          </p>
+          <div className="field mt-[var(--space-m)]">
+            <label htmlFor="rider-cancel-reason">
+              Alasan pembatalan <span className="optional">(opsional)</span>
+            </label>
+            <textarea
+              id="rider-cancel-reason"
+              className="textarea"
+              maxLength={300}
+              placeholder="Contoh: salah memilih jadwal atau dealer."
+              value={cancelReason}
+              onChange={(event) => {
+                setCancelReason(event.target.value);
+                if (cancelError) setCancelError("");
+              }}
+              disabled={cancelBusy}
+            />
+          </div>
+          {cancelError && (
+            <p className="mt-[var(--space-xs)] field-error" role="alert">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {cancelError}
+            </p>
+          )}
+          <div className="mt-[var(--space-l)] flex flex-col-reverse gap-[var(--space-xs)] sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => cancelDialogRef.current?.close()}
+              className="btn btn-secondary"
+              autoFocus
+              disabled={cancelBusy}
+            >
+              Kembali, jangan batalkan
+            </button>
+            <button
+              type="button"
+              onClick={() => void submitCancel()}
+              className="btn btn-danger"
+              disabled={cancelBusy}
+              aria-busy={cancelBusy}
+            >
+              {cancelBusy ? <RefreshCw size={16} className="animate-spin" aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
+              {cancelBusy ? "Membatalkan…" : "Ya, batalkan booking"}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }
