@@ -50,30 +50,32 @@ export interface DealerDateAvailability {
  * sebesar `dealer.slotCapacity`. Booking aktif (CONFIRMED, IN_PROGRESS)
  * mengurangi kuota gelombangnya masing-masing; durasi layanan hanya informasi estimasi.
  */
-export async function getDealerAvailability(
-  db: Db,
-  dealerId: string,
-  date: string = toDateKey(),
-  serviceId?: string,
+type ServiceRow = { id: string; name: string; durationMinutes: number } | null;
+
+async function resolveService(db: Db, serviceId?: string): Promise<ServiceRow> {
+  // Satu query kecil (5 layanan) lebih cepat daripada beberapa round-trip berurutan ke DB remote.
+  const services = await db.serviceType.findMany({
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true, durationMinutes: true },
+  });
+  if (serviceId) {
+    const chosen = services.find((s) => s.id === serviceId);
+    if (chosen) return chosen;
+  }
+  return services.find((s) => s.id === "general-service") ?? services[0] ?? null;
+}
+
+function buildDateAvailability(
+  dealer: { timezone: string | null; hoursJson: string; slotCapacity: number },
+  service: ServiceRow,
+  date: string,
+  active: Array<{ timeSlot: string; status: string }>,
   options?: { includePastWaves?: boolean },
-): Promise<DealerDateAvailability | null> {
-  const dealer = await db.dealer.findUnique({ where: { id: dealerId } });
-  if (!dealer) return null;
-
-  const service =
-    (serviceId ? await db.serviceType.findUnique({ where: { id: serviceId } }) : null) ??
-    (await db.serviceType.findFirst({ where: { id: "general-service" } })) ??
-    (await db.serviceType.findFirst({ orderBy: { sortOrder: "asc" } }));
-
+): DealerDateAvailability {
   const durationMinutes = Math.max(15, service?.durationMinutes ?? 60);
   const dayHours = getDayHours(dealer.hoursJson, date);
   const isClosed = !dayHours;
   const slotCapacity = dealer.slotCapacity;
-
-  const active = await db.booking.findMany({
-    where: { dealerId, date, status: { in: ACTIVE_SLOT_STATUSES } },
-    select: { timeSlot: true, status: true },
-  });
 
   const counts = new Map<string, number>();
   for (const b of active) counts.set(b.timeSlot, (counts.get(b.timeSlot) ?? 0) + 1);
@@ -121,6 +123,26 @@ export async function getDealerAvailability(
     remainingSlots,
     slots,
   };
+}
+
+export async function getDealerAvailability(
+  db: Db,
+  dealerId: string,
+  date: string = toDateKey(),
+  serviceId?: string,
+  options?: { includePastWaves?: boolean },
+): Promise<DealerDateAvailability | null> {
+  // Jalankan query independen secara paralel untuk menekan latensi DB remote.
+  const [dealer, service, active] = await Promise.all([
+    db.dealer.findUnique({ where: { id: dealerId } }),
+    resolveService(db, serviceId),
+    db.booking.findMany({
+      where: { dealerId, date, status: { in: ACTIVE_SLOT_STATUSES } },
+      select: { timeSlot: true, status: true },
+    }),
+  ]);
+  if (!dealer) return null;
+  return buildDateAvailability(dealer, service, date, active, options);
 }
 
 export interface DealerAvailabilitySummary {
@@ -210,11 +232,32 @@ export async function getAdminAvailabilityRange(
   options?: { includePastWaves?: boolean },
 ): Promise<AdminAvailabilityRange> {
   const safeDays = Math.min(14, Math.max(1, days));
-  const dates: DealerDateAvailability[] = [];
-  for (let i = 0; i < safeDays; i++) {
-    const date = addDaysKey(from, i);
-    const availability = await getDealerAvailability(db, dealerId, date, serviceId, options);
-    if (availability) dates.push(availability);
+  const dateKeys = Array.from({ length: safeDays }, (_, i) => addDaysKey(from, i));
+
+  // 3 query paralel total (bukan 3 query x jumlah hari) agar dashboard admin tidak lama memuat.
+  const [dealer, service, active] = await Promise.all([
+    db.dealer.findUnique({ where: { id: dealerId } }),
+    resolveService(db, serviceId),
+    db.booking.findMany({
+      where: {
+        dealerId,
+        date: { in: dateKeys },
+        status: { in: ACTIVE_SLOT_STATUSES },
+      },
+      select: { date: true, timeSlot: true, status: true },
+    }),
+  ]);
+  if (!dealer) return { from, days: safeDays, dates: [] };
+
+  const byDate = new Map<string, Array<{ timeSlot: string; status: string }>>();
+  for (const booking of active) {
+    const bucket = byDate.get(booking.date);
+    if (bucket) bucket.push(booking);
+    else byDate.set(booking.date, [booking]);
   }
+
+  const dates = dateKeys.map((date) =>
+    buildDateAvailability(dealer, service, date, byDate.get(date) ?? [], options),
+  );
   return { from, days: safeDays, dates };
 }
