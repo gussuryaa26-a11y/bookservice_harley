@@ -118,7 +118,8 @@ npm run dev
 | Perintah | Fungsi |
 | --- | --- |
 | `npm run build` / `npm run start` | Build & menjalankan produksi |
-| `npm run db:seed` | Reset isi data demo |
+| `npm run db:seed` | Reset isi data demo (destruktif — hanya untuk staging/lokal) |
+| `npm run db:seed:master` | Isi/selaraskan data master dealer & layanan tanpa menghapus data lain (aman untuk produksi) |
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm run test:smoke` | Uji API end-to-end (server harus aktif) |
 | `npm run test:ui` | Uji alur UI + screenshot dengan Playwright Core |
@@ -173,7 +174,7 @@ Header admin: `x-admin-pin` dan `x-dealer-id`. Route yang sudah dihapus: `/api/p
 
 1. Buat proyek Supabase; ambil connection string transaction pooler (port 6543) dan direct/session pooler (port 5432).
 2. `prisma/schema.prisma` sudah memakai `provider = "postgresql"` dengan `url = env("DATABASE_URL")` dan `directUrl = env("DIRECT_URL")`.
-3. Isi `.env` lokal dengan `DATABASE_URL`, `DIRECT_URL`, `ADMIN_PIN`, `SESSION_SECRET`; lalu jalankan `npx prisma generate && npx prisma db push`. Untuk data demo di database kosong: `npm run db:seed`.
+3. Isi `.env` lokal dengan `DATABASE_URL`, `DIRECT_URL`, `ADMIN_PIN`, `SESSION_SECRET`; lalu jalankan `npx prisma generate && npx prisma db push`. Untuk database produksi, isi data master saja dengan `npm run db:seed:master` (non-destruktif); `npm run db:seed` hanya untuk data demo di lokal/staging karena menghapus seluruh data.
 4. Set env Vercel (Production/Preview/Development): `DATABASE_URL`, `DIRECT_URL`, `ADMIN_PIN`, `SESSION_SECRET`.
 5. Deploy — build command `prisma generate && next build`.
 
